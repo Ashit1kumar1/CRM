@@ -207,3 +207,47 @@ Notes: SMSGate messages count against the phone's SIM plan, and the phone must s
 ```powershell
 mvn test
 ```
+
+## Load testing
+
+The Gatling project in `load-test/` runs the full journey per virtual user: courses + college → register → verify OTP →
+request login OTP → log in → `GET /api/accounts/me`. `run-loadtest.ps1` starts the app on separate ports (8081+) with the
+`loadtest` profile, which uses a separate throw-away database, never sends real email or SMS (OTPs go to a file that
+only the test reads), and refuses to start if it would point at the normal database. Your app on 8080 is not touched.
+
+```powershell
+mvn -DskipTests package           # build the jar first
+cd load-test
+.\run-loadtest.ps1 -Smoke         # 5 -> 10 users, ~30 s, checks the setup
+.\run-loadtest.ps1                # 50 -> 200 -> 500 concurrent users, ~5 min
+.\run-loadtest.ps1 -Instances 3   # same load spread over 3 instances
+```
+
+The run passes if errors are under 1% and p95 is under 2 s. The HTML report is in `load-test/target/gatling/`, and the
+script prints the app's CPU and memory at the end.
+
+### Results (1 instance, laptop, Gatling on the same machine, H2)
+
+| Run | Requests | Errors | p50 | p95 | Mean throughput |
+|---|---|---|---|---|---|
+| Before the connection-pool fix | – | 18.6% (500s, timeouts) | – | 58.6 s | collapsed at 50 users |
+| After the fix | 59,339 | 0% | 622 ms | 3.27 s | 213 req/s (app CPU avg 60%) |
+
+The first run found a real bug: `OtpService.verify` opens its own transaction (`REQUIRES_NEW`) but was called inside
+the registration transaction, so every verify held 2 of the 10 pooled connections and the pool deadlocked under load.
+Registration and login now verify the OTP outside any transaction and send email/SMS only after the database commit;
+`SingleConnectionPoolTest` keeps it fixed. With 0 errors at 500 users, the remaining limit is CPU: every OTP is hashed
+with BCrypt (about 4 hashes per journey), so p95 rises above 2 s at the 500-user step.
+
+### Scaling out
+
+- **More instances:** the app is stateless (JWT auth), so add instances behind a load balancer. All instances must
+  share the same `JWT_SECRET` and the same database. Use MySQL (`mysql` profile), not the file-based H2.
+- **Docker:** `deploy/docker-compose.yml` runs MySQL, 3 app replicas and an nginx load balancer on port 8080.
+  Copy `deploy/.env.example` to `deploy/.env`, fill it in, then `cd deploy; docker compose up -d --build`. This setup
+  is not tested yet.
+- **Tuning:** keep the database pool (`spring.datasource.hikari.maximum-pool-size`, default 10) in line with the
+  database's connection limit across all instances. Never call a `REQUIRES_NEW` method from inside a transaction.
+- **Before production:** replace `ddl-auto: update` with Flyway migrations, and make the expired-data cleanup job (every 10 minutes) run on
+  one instance only (for example with ShedLock).
+

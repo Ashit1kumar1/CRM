@@ -1,0 +1,63 @@
+// Mirrors the backend rules in com.example.otpaccount.validation.ValidationPatterns.
+
+const NAME = /^\p{L}[\p{L} .'-]*$/u
+const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
+const MOBILE =
+  /^\+(?:1|7|2[07]|3[0-4679]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|2[1-689]\d|3[578]\d|42\d|5[09]\d|6[7-9]\d|8[0357-9]\d|9[679]\d)\d{10}$/
+const OTP = /^\d{6}$/
+const ACCOUNT_NUMBER = /^[1-9]\d{11}$/
+
+export const normalizeSpaces = (value: string) => value.trim().replace(/\s+/g, ' ')
+
+export interface RegistrationForm {
+  name: string
+  email: string
+  course: string
+  countryCode: string
+  mobile: string
+}
+
+export type RegistrationErrors = Partial<Record<'name' | 'email' | 'course' | 'mobileNumber', string>>
+
+export function toMobileNumber(countryCode: string, mobile: string): string {
+  return countryCode + mobile.replace(/\D/g, '')
+}
+
+export function validateRegistration(form: RegistrationForm): RegistrationErrors {
+  const errors: RegistrationErrors = {}
+
+  const name = normalizeSpaces(form.name)
+  if (!name) errors.name = 'Name is required.'
+  else if (name.length < 2 || name.length > 100) errors.name = 'Name must be 2 to 100 characters.'
+  else if (!NAME.test(name)) errors.name = "Name may contain only letters, spaces, dots, apostrophes and hyphens."
+
+  const email = form.email.trim()
+  if (!email) errors.email = 'Email is required.'
+  else if (email.length > 254 || !EMAIL.test(email)) errors.email = 'Enter a valid email address.'
+
+  if (!form.course) errors.course = 'Select a course.'
+
+  const digits = form.mobile.replace(/\D/g, '')
+  if (!digits) errors.mobileNumber = 'Mobile number is required.'
+  else if (digits.length !== 10) errors.mobileNumber = 'Mobile number must be exactly 10 digits.'
+  else if (!MOBILE.test(toMobileNumber(form.countryCode, digits)))
+    errors.mobileNumber = 'Enter a valid mobile number with a country code.'
+
+  return errors
+}
+
+export const isValidOtp = (otp: string) => OTP.test(otp)
+export const isValidAccountNumber = (value: string) => ACCOUNT_NUMBER.test(value)
+
+export const COUNTRY_CODES = [
+  { code: '+91', label: 'India (+91)' },
+  { code: '+1', label: 'USA / Canada (+1)' },
+  { code: '+44', label: 'United Kingdom (+44)' },
+  { code: '+61', label: 'Australia (+61)' },
+  { code: '+971', label: 'UAE (+971)' },
+  { code: '+65', label: 'Singapore (+65)' },
+  { code: '+49', label: 'Germany (+49)' },
+  { code: '+33', label: 'France (+33)' },
+  { code: '+81', label: 'Japan (+81)' },
+  { code: '+86', label: 'China (+86)' },
+]

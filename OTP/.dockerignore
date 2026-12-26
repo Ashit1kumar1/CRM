@@ -1,0 +1,10 @@
+target/
+data/
+logs/
+load-test/
+deploy/
+config/
+*.log
+.idea/
+.vscode/
+*.iml

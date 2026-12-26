@@ -1,0 +1,296 @@
+package com.example.otpaccount;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.otpaccount.notification.EmailSender;
+import com.example.otpaccount.notification.SmsSender;
+import com.example.otpaccount.repository.CustomerRepository;
+import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:h2:mem:otp-test;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "app.otp.resend-cooldown=0s",
+        "app.otp.max-attempts=3",
+        "app.notification.email.provider=log",
+        "app.notification.sms.provider=log",
+        "app.courses=MBA, B.Tech CSE",
+        "app.courses-file=target/no-courses-file.yml",
+        "app.college-file=target/no-college-file.yml"
+})
+class RegistrationAndLoginFlowTest {
+
+    private static final Pattern OTP_PATTERN = Pattern.compile("OTP to [a-z ]+ is (\\d{6})");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    @MockitoBean
+    private SmsSender smsSender;
+
+    @MockitoBean
+    private EmailSender emailSender;
+
+    @Test
+    void registerVerifyAndLoginWithAccountNumberAndOtp() throws Exception {
+        String registrationId = register("Asha", "asha@example.com", "+919876543210");
+        String registrationOtp = lastOtpSentTo("+919876543210", "asha@example.com");
+
+        assertThat(customerRepository.existsByEmailIgnoreCase("asha@example.com"))
+                .as("customer must not be saved before OTP verification").isFalse();
+
+        String verifyBody = mockMvc.perform(post("/api/registrations/{id}/verify", registrationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + registrationOtp + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Asha"))
+                .andExpect(jsonPath("$.course").value("MBA"))
+                .andReturn().getResponse().getContentAsString();
+        String accountNumber = JsonPath.read(verifyBody, "$.accountNumber");
+        assertThat(accountNumber).matches("[1-9]\\d{11}");
+        assertThat(customerRepository.findByAccountNumber(accountNumber)).isPresent();
+
+        mockMvc.perform(get("/api/accounts/me")).andExpect(status().isUnauthorized());
+
+        clearInvocations(smsSender, emailSender);
+        mockMvc.perform(post("/api/auth/otp").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountNumber\":\"" + accountNumber + "\"}"))
+                .andExpect(status().isAccepted());
+        String loginOtp = lastOtpSentTo("+919876543210", "asha@example.com");
+
+        String loginBody = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(accountNumber, loginOtp)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(loginBody, "$.accessToken");
+
+        mockMvc.perform(get("/api/accounts/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountNumber").value(accountNumber))
+                .andExpect(jsonPath("$.email").value("asha@example.com"));
+
+        // An OTP is single use.
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(accountNumber, loginOtp)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void wrongOtpIsRejectedAndOtpIsLockedAfterMaxAttempts() throws Exception {
+        String registrationId = register("Ravi", "ravi@example.com", "+919800000001");
+        String otp = lastOtpSentTo("+919800000001", "ravi@example.com");
+        String wrongOtp = otp.equals("000000") ? "111111" : "000000";
+
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(post("/api/registrations/{id}/verify", registrationId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"otp\":\"" + wrongOtp + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Invalid OTP."));
+        }
+
+        mockMvc.perform(post("/api/registrations/{id}/verify", registrationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(customerRepository.existsByEmailIgnoreCase("ravi@example.com")).isFalse();
+    }
+
+    @Test
+    void openApiDocsArePublicAndListAllEndpoints() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/registrations'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/registrations/{registrationId}/verify'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/registrations/{registrationId}/resend-otp'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/otp'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/login'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/courses'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/college'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/accounts/me'].get.security[0].bearerAuth").exists());
+    }
+
+    @Test
+    void duplicateEmailCannotRegisterAgain() throws Exception {
+        String registrationId = register("Meena", "meena@example.com", "+919800000002");
+        String otp = lastOtpSentTo("+919800000002", "meena@example.com");
+        mockMvc.perform(post("/api/registrations/{id}/verify", registrationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Meena", "MEENA@example.com", "+919800000003")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void registrationInputIsValidatedFieldByField() throws Exception {
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"  \",\"email\":\"not-an-email\",\"course\":\"@@\","
+                                + "\"mobileNumber\":\"9876543210\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.length()").value(4))
+                .andExpect(jsonPath("$.errors[?(@.field=='name')].message").value("Name is required"))
+                .andExpect(jsonPath("$.errors[?(@.field=='email')]").exists())
+                .andExpect(jsonPath("$.errors[?(@.field=='course')]").exists())
+                .andExpect(jsonPath("$.errors[?(@.field=='mobileNumber')]").exists());
+    }
+
+    @Test
+    void collegeDetailsArePublicAndListOfferedCoursesAsPrograms() throws Exception {
+        mockMvc.perform(get("/api/college"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Your College"))
+                .andExpect(jsonPath("$.programs.length()").value(2))
+                .andExpect(jsonPath("$.programs[0]").value("MBA"))
+                .andExpect(jsonPath("$.theme.primary").value("#1e2a78"));
+    }
+
+    @Test
+    void courseMustBeAnOfferedCourseAndIsSavedWithTheConfiguredSpelling() throws Exception {
+        mockMvc.perform(get("/api/courses"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value("MBA"))
+                .andExpect(jsonPath("$[1]").value("B.Tech CSE"));
+
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Neha", "neha@example.com", "+919800000004", "Java")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("course"))
+                .andExpect(jsonPath("$.errors[0].message").value("Course must be one of: MBA, B.Tech CSE"));
+
+        String body = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Neha", "neha@example.com", "+919800000004", " b.tech   cse ")))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String otp = lastOtpSentTo("+919800000004", "neha@example.com");
+        mockMvc.perform(post("/api/registrations/{id}/verify", JsonPath.<String>read(body, "$.registrationId"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.course").value("B.Tech CSE"));
+    }
+
+    @Test
+    void mobileNumberMustBeCountryCodePlusTenDigits() throws Exception {
+        for (String bad : List.of("+91987654321", "+9198765432100", "+919876", "919876543210",
+                "+0919876543210", "+91-98765-4321a")) {
+            mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                            .content(registrationJson("Kiran", "kiran@example.com", bad)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("mobileNumber"));
+        }
+
+        // Separators are stripped before validation; 1- and 3-digit country codes are accepted.
+        register("Kiran", "kiran@example.com", "+1 (987) 654-3210");
+        lastOtpSentTo("+19876543210", "kiran@example.com");
+        register("Omar", "omar@example.com", "+971 50123 45678");
+        lastOtpSentTo("+9715012345678", "omar@example.com");
+    }
+
+    @Test
+    void registrationIdAndOtpFormatAreValidated() throws Exception {
+        mockMvc.perform(post("/api/registrations/{id}/verify", "not-a-uuid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"12ab\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("otp"))
+                .andExpect(jsonPath("$.errors[0].message").value("OTP must be exactly 6 digits"))
+                .andExpect(jsonPath("$.errors[1].field").value("registrationId"));
+
+        mockMvc.perform(post("/api/registrations/{id}/resend-otp", "123"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("registrationId must be a valid UUID"));
+
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON).content("{bad json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Request body is missing or is not valid JSON."));
+    }
+
+    @Test
+    void loginInputFormatIsValidatedBeforeAuthentication() throws Exception {
+        mockMvc.perform(post("/api/auth/otp").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountNumber\":\"012\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("accountNumber"));
+
+        mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountNumber\":\"\",\"otp\":\"12\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("Account number is required"))
+                .andExpect(jsonPath("$.errors[1].message").value("OTP must be exactly 6 digits"));
+    }
+
+    private String register(String name, String email, String mobile) throws Exception {
+        String body = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson(name, email, mobile)))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.registrationId");
+    }
+
+    /** Asserts the OTP was sent to both mobile and email and returns it. */
+    private String lastOtpSentTo(String mobile, String email) {
+        ArgumentCaptor<String> sms = ArgumentCaptor.forClass(String.class);
+        verify(smsSender, atLeastOnce()).send(eq(mobile), sms.capture());
+        ArgumentCaptor<String> mail = ArgumentCaptor.forClass(String.class);
+        verify(emailSender, atLeastOnce()).send(eq(email), anyString(), mail.capture());
+
+        String otp = extractOtp(sms.getAllValues());
+        assertThat(extractOtp(mail.getAllValues())).isEqualTo(otp);
+        return otp;
+    }
+
+    private static String extractOtp(List<String> messages) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            Matcher m = OTP_PATTERN.matcher(messages.get(i));
+            if (m.find()) {
+                return m.group(1);
+            }
+        }
+        throw new AssertionError("No OTP found in " + messages);
+    }
+
+    private static String registrationJson(String name, String email, String mobile) {
+        return registrationJson(name, email, mobile, "MBA");
+    }
+
+    private static String registrationJson(String name, String email, String mobile, String course) {
+        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"" + course
+                + "\",\"mobileNumber\":\"" + mobile + "\"}";
+    }
+
+    private static String loginJson(String accountNumber, String otp) {
+        return "{\"accountNumber\":\"" + accountNumber + "\",\"otp\":\"" + otp + "\"}";
+    }
+}

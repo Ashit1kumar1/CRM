@@ -1,0 +1,9 @@
+target/
+data/
+*.log
+.idea/
+*.iml
+.vscode/
+logs/
+config/secrets.properties
+deploy/.env

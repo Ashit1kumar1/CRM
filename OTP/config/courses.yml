@@ -1,0 +1,21 @@
+# Courses offered at registration. Edit this list and save; the running backend applies it within a few seconds
+# (no restart). An invalid edit is logged and ignored, and the previous list stays in use.
+# - Shown in the UI dropdown and returned by GET /api/courses, in this order.
+# - Registration only accepts these values (case-insensitive); the spelling below is what is saved.
+# - Each course: 2-100 characters; letters, digits, spaces and . & ( ) + # / , ' -
+# - Existing accounts keep their course even if it is removed from this list.
+app:
+  courses:
+    - MBA
+    - BBA
+    - B.Tech CSE
+    - B.Tech ECE
+    - M.Tech
+    - MCA
+    - BCA
+    - B.Com
+    - M.Com
+    - B.Sc
+    - M.Sc
+    - BA
+    - MA

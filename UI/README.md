@@ -1,0 +1,64 @@
+# OTP Account Service – Web UI
+
+React 19 + TypeScript + Vite frontend for the Spring Boot **OTP Account Service**
+(the sibling `OTP` folder).
+
+## Features
+
+- **Register**: a two-column landing page. The left side shows the college details (name, logo, accreditations,
+  headline, program tiles, highlights, admissions banner, contact and brand colours) from `GET /api/college`,
+  configured in the backend's `config/college.yml` (no restart needed). The right side is the form: name, email,
+  course (dropdown loaded from `GET /api/courses`, configured in the backend's
+  `config/courses.yml`), mobile number (country code + 10 digits), with the same
+  validation rules as the backend. The page then asks for the OTP sent to your email, shows a
+  5-minute expiry countdown and lets you resend after 30 seconds. After verification it shows
+  your new 12-digit **account number**. On narrow screens the two columns stack.
+- **Log in**: enter the account number, receive an OTP by email, and log in with it (the OTP is the password).
+- **My account**: shows your saved details (`GET /api/accounts/me`, using the JWT returned by login). Log out clears the session.
+
+The JWT is kept in `sessionStorage`, so it is gone when the browser tab closes and expires after 30 minutes.
+
+## Run
+
+1. Start the backend (port 8080):
+
+   ```powershell
+   cd OTP
+   java -jar target\otp-account-service-0.0.1-SNAPSHOT.jar
+   ```
+
+2. Start the UI:
+
+   ```powershell
+   cd UI
+   npm install      # first time only
+   npm run dev
+   ```
+
+3. Open http://localhost:5173
+
+The Vite server proxies `/api/*` to the backend, so no CORS setup is needed. To use a
+backend on another address, set `VITE_API_TARGET` before starting, e.g.
+`$env:VITE_API_TARGET='http://localhost:8081'; npm run dev`.
+
+## Other scripts
+
+| Command           | What it does                                              |
+|-------------------|-----------------------------------------------------------|
+| `npm run build`   | Type-check and build the production bundle into `dist/`   |
+| `npm run preview` | Serve `dist/` on http://localhost:4173 (also proxies `/api`) |
+| `npm run lint`    | Lint with oxlint                                           |
+
+## Project layout
+
+```
+src/
+  api.ts             fetch wrapper + typed backend calls; parses ProblemDetail errors
+  validation.ts      client-side rules mirroring the backend ValidationPatterns
+  auth-context.ts    auth context + useAuth hook
+  AuthProvider.tsx   stores the JWT session and auto-logs out on expiry
+  components/        shared UI pieces (Field, Alert, Button, OtpInput, countdown hook) and
+                     CollegeLayout (college details beside the register form)
+  pages/             RegisterPage, LoginPage, AccountPage
+  App.tsx            routes: /register, /login, /account (protected)
+```

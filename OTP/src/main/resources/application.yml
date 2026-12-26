@@ -1,0 +1,80 @@
+spring:
+  application:
+    name: otp-account-service
+  config:
+    # Real OTP delivery credentials (created by setup-real-otp.ps1, never committed). Environment variables win.
+    # config/courses.yml overrides app.courses below without rebuilding the jar.
+    import:
+      - optional:file:./config/secrets.properties
+      - optional:file:./config/courses.yml
+  datasource:
+    # File-based H2 so data survives restarts. Use the "mysql" profile for a real database.
+    url: jdbc:h2:file:./data/otpdb;AUTO_SERVER=TRUE
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+app:
+  otp:
+    length: 6
+    validity: 5m
+    max-attempts: 5
+    resend-cooldown: 30s
+  registration:
+    pending-validity: 30m
+  account:
+    number-length: 12
+  # Courses offered at registration (GET /api/courses). Default list; config/courses.yml overrides it and is
+  # re-read automatically while the app runs (no restart needed).
+  courses:
+    - MBA
+    - BBA
+    - B.Tech CSE
+    - B.Tech ECE
+    - M.Tech
+    - MCA
+    - BCA
+    - B.Com
+    - M.Com
+    - B.Sc
+    - M.Sc
+    - BA
+    - MA
+  jwt:
+    # Base64 encoded, >= 32 bytes. If JWT_SECRET is unset a random key is generated at startup (dev only).
+    secret: ${JWT_SECRET:}
+    issuer: otp-account-service
+    expiry: 30m
+  notification:
+    email:
+      # log = print to console (development), smtp = send real email using spring.mail.*
+      provider: ${EMAIL_PROVIDER:log}
+      from: ${MAIL_FROM:no-reply@example.com}
+    sms:
+      # log = print to console (development), smsgate = free via your Android phone (sms-gate.app), twilio = Twilio
+      provider: ${SMS_PROVIDER:log}
+      smsgate:
+        # Cloud server by default; for Local Server mode use http://<phone-ip>:8080
+        base-url: ${SMSGATE_URL:https://api.sms-gate.app/3rdparty/v1}
+        username: ${SMSGATE_USERNAME:}
+        password: ${SMSGATE_PASSWORD:}
+      twilio:
+        account-sid: ${TWILIO_ACCOUNT_SID:}
+        auth-token: ${TWILIO_AUTH_TOKEN:}
+        from-number: ${TWILIO_FROM_NUMBER:}
+  cleanup:
+    interval: PT10M

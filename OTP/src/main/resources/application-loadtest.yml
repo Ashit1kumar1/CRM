@@ -1,0 +1,23 @@
+# Load-test profile, started by load-test/run-loadtest.ps1. NEVER enable it in production: every OTP is also
+# written to app.loadtest.otp-dir so the Gatling client can complete the flow.
+# Startup fails unless email and SMS are log-only (LoadTestSafetyGuard), so no real messages are sent.
+spring:
+  datasource:
+    # Separate database so test users never mix with real data. AUTO_SERVER lets several local instances share it.
+    # To test against MySQL instead, activate "loadtest,mysql" (mysql last) with DB_URL pointing at a test schema.
+    url: jdbc:h2:file:./data/loadtest/otpdb;AUTO_SERVER=TRUE
+
+app:
+  notification:
+    email:
+      provider: log
+    sms:
+      provider: log
+  loadtest:
+    otp-dir: ./data/loadtest
+
+logging:
+  level:
+    # Per-request DEBUG/INFO logging (including the log-only email/SMS bodies) would dominate a load test.
+    com.example.otpaccount: INFO
+    com.example.otpaccount.notification: WARN

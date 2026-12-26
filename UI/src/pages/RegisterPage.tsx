@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ApiError, api, errorMessage, type CustomerResponse } from '../api.ts'
+import { Alert, Button, Field, OtpInput } from '../components/ui.tsx'
+import { CollegeLayout } from '../components/CollegeLayout.tsx'
+import { formatDuration, useNow } from '../components/time.ts'
+import {
+  COUNTRY_CODES,
+  isValidOtp,
+  normalizeSpaces,
+  toMobileNumber,
+  validateRegistration,
+  type RegistrationErrors,
+  type RegistrationForm,
+} from '../validation.ts'
+
+const RESEND_COOLDOWN_MS = 30_000
+
+type Step =
+  | { kind: 'details' }
+  | { kind: 'otp'; registrationId: string; otpExpiresAt: number; sentAt: number; email: string; message: string }
+  | { kind: 'done'; customer: CustomerResponse }
+
+const EMPTY_FORM: RegistrationForm = { name: '', email: '', course: '', countryCode: '+91', mobile: '' }
+
+type CoursesState = { kind: 'loading' } | { kind: 'ready'; list: string[] } | { kind: 'error'; message: string }
+
+export function RegisterPage() {
+  const [step, setStep] = useState<Step>({ kind: 'details' })
+  return <CollegeLayout>{renderStep(step, setStep)}</CollegeLayout>
+}
+
+function renderStep(step: Step, setStep: (step: Step) => void) {
+  if (step.kind === 'details') {
+    return (
+      <DetailsStep
+        onSent={(registrationId, otpExpiresAt, email, message) =>
+          setStep({ kind: 'otp', registrationId, otpExpiresAt, sentAt: Date.now(), email, message })
+        }
+      />
+    )
+  }
+  if (step.kind === 'otp') {
+    return (
+      <OtpStep
+        step={step}
+        onResent={(otpExpiresAt, message) => setStep({ ...step, otpExpiresAt, sentAt: Date.now(), message })}
+        onVerified={(customer) => setStep({ kind: 'done', customer })}
+        onBack={() => setStep({ kind: 'details' })}
+      />
+    )
+  }
+  return <DoneStep customer={step.customer} />
+}
+
+function DetailsStep({
+  onSent,
+}: {
+  onSent: (registrationId: string, otpExpiresAt: number, email: string, message: string) => void
+}) {
+  const [form, setForm] = useState<RegistrationForm>(EMPTY_FORM)
+  const [errors, setErrors] = useState<RegistrationErrors>({})
+  const [serverError, setServerError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [courses, setCourses] = useState<CoursesState>({ kind: 'loading' })
+
+  const fetchCourses = useCallback(() => {
+    api
+      .courses()
+      .then((list) => setCourses({ kind: 'ready', list }))
+      .catch((error: unknown) => setCourses({ kind: 'error', message: errorMessage(error) }))
+  }, [])
+
+  useEffect(fetchCourses, [fetchCourses])
+
+  function loadCourses() {
+    setCourses({ kind: 'loading' })
+    fetchCourses()
+  }
+  const update = (key: keyof RegistrationForm) => (value: string) => {
+    if (form[key] === value) return
+    setForm((f) => ({ ...f, [key]: value }))
+    const errorKey = key === 'mobile' || key === 'countryCode' ? 'mobileNumber' : key
+    setErrors((e) => ({ ...e, [errorKey]: undefined }))
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setServerError('')
+    const found = validateRegistration(form)
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+
+    setLoading(true)
+    try {
+      const email = form.email.trim()
+      const response = await api.register({
+        name: normalizeSpaces(form.name),
+        email,
+        course: form.course,
+        mobileNumber: toMobileNumber(form.countryCode, form.mobile),
+      })
+      onSent(response.registrationId, Date.parse(response.otpExpiresAt), email, response.message)
+    } catch (error) {
+      if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {
+        setErrors(error.fieldErrors as RegistrationErrors)
+      }
+      setServerError(errorMessage(error))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <header className="card-header">
+        <h1>Register your account</h1>
+        <p className="muted">We'll send a one-time password to verify your email.</p>
+      </header>
+
+      {serverError ? <Alert kind="error">{serverError}</Alert> : null}
+
+      <form onSubmit={submit} noValidate>
+        <Field id="name" label="Full name" error={errors.name}>
+          <input
+            id="name"
+            autoComplete="name"
+            value={form.name}
+            onChange={(e) => update('name')(e.target.value)}
+            aria-invalid={!!errors.name}
+            maxLength={100}
+            autoFocus
+          />
+        </Field>
+
+        <Field id="email" label="Email" error={errors.email}>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(e) => update('email')(e.target.value)}
+            aria-invalid={!!errors.email}
+            maxLength={254}
+          />
+        </Field>
+
+        <Field
+          id="course"
+          label="Course"
+          error={errors.course ?? (courses.kind === 'error' ? courses.message : undefined)}
+        >
+          <select
+            id="course"
+            value={form.course}
+            onChange={(e) => update('course')(e.target.value)}
+            aria-invalid={!!errors.course || courses.kind === 'error'}
+            disabled={courses.kind !== 'ready'}
+          >
+            <option value="" disabled>
+              {courses.kind === 'loading'
+                ? 'Loading courses…'
+                : courses.kind === 'error'
+                  ? 'Courses unavailable'
+                  : 'Select a course'}
+            </option>
+            {courses.kind === 'ready'
+              ? courses.list.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))
+              : null}
+          </select>
+          {courses.kind === 'error' ? (
+            <Button variant="link" type="button" onClick={loadCourses}>
+              Retry loading courses
+            </Button>
+          ) : null}
+        </Field>
+
+        <Field id="mobile" label="Mobile number" error={errors.mobileNumber} hint="10 digits, without the leading 0">
+          <div className="input-group">
+            <select
+              aria-label="Country code"
+              value={form.countryCode}
+              onChange={(e) => update('countryCode')(e.target.value)}
+            >
+              {COUNTRY_CODES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <input
+              id="mobile"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              placeholder="9876543210"
+              value={form.mobile}
+              onChange={(e) => update('mobile')(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
+              aria-invalid={!!errors.mobileNumber}
+            />
+          </div>
+        </Field>
+
+        <Button type="submit" loading={loading}>
+          Send OTP
+        </Button>
+      </form>
+
+      <p className="card-footer muted">
+        Already have an account? <Link to="/login">Log in</Link>
+      </p>
+    </section>
+  )
+}
+
+function OtpStep({
+  step,
+  onResent,
+  onVerified,
+  onBack,
+}: {
+  step: Extract<Step, { kind: 'otp' }>
+  onResent: (otpExpiresAt: number, message: string) => void
+  onVerified: (customer: CustomerResponse) => void
+  onBack: () => void
+}) {
+  const [otp, setOtp] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState(step.message)
+  const [verifying, setVerifying] = useState(false)
+  const [resending, setResending] = useState(false)
+  const now = useNow()
+
+  const remaining = step.otpExpiresAt - now
+  const cooldown = step.sentAt + RESEND_COOLDOWN_MS - now
+
+  async function verify(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (!isValidOtp(otp)) {
+      setError('Enter the 6-digit OTP.')
+      return
+    }
+    setVerifying(true)
+    try {
+      onVerified(await api.verifyRegistration(step.registrationId, otp))
+    } catch (err) {
+      setError(errorMessage(err))
+      setOtp('')
+    } finally {
+      setVerifying(false)
+    }
+  }
+
+  async function resend() {
+    setError('')
+    setResending(true)
+    try {
+      const response = await api.resendRegistrationOtp(step.registrationId)
+      onResent(Date.parse(response.otpExpiresAt), response.message)
+      setNotice(response.message)
+      setOtp('')
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setResending(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <header className="card-header">
+        <h1>Verify your email</h1>
+        <p className="muted">
+          Enter the 6-digit OTP sent to <strong>{step.email}</strong>.
+        </p>
+      </header>
+
+      {error ? <Alert kind="error">{error}</Alert> : notice ? <Alert kind="info">{notice}</Alert> : null}
+
+      <form onSubmit={verify} noValidate>
+        <Field id="otp" label="One-time password">
+          <OtpInput id="otp" value={otp} onChange={setOtp} autoFocus />
+        </Field>
+        <p className={`countdown${remaining <= 0 ? ' expired' : ''}`}>
+          {remaining > 0 ? `OTP expires in ${formatDuration(remaining)}` : 'OTP expired. Request a new one.'}
+        </p>
+
+        <Button type="submit" loading={verifying} disabled={otp.length !== 6}>
+          Verify &amp; create account
+        </Button>
+      </form>
+
+      <div className="row-between">
+        <Button variant="link" type="button" onClick={onBack}>
+          ← Edit details
+        </Button>
+        <Button variant="link" type="button" onClick={resend} loading={resending} disabled={cooldown > 0}>
+          {cooldown > 0 ? `Resend OTP in ${Math.ceil(cooldown / 1000)}s` : 'Resend OTP'}
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+function DoneStep({ customer }: { customer: CustomerResponse }) {
+  const navigate = useNavigate()
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(customer.accountNumber)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <header className="card-header">
+        <div className="success-icon" aria-hidden="true">
+          ✓
+        </div>
+        <h1>Account created</h1>
+        <p className="muted">Welcome, {customer.name}! Use this account number to log in.</p>
+      </header>
+
+      <div className="account-number">
+        <span>{customer.accountNumber}</span>
+        <Button variant="secondary" type="button" onClick={copy}>
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      <p className="muted small">Your password is a one-time password sent to your email each time you log in.</p>
+
+      <Button type="button" onClick={() => navigate(`/login?account=${customer.accountNumber}`)}>
+        Continue to login
+      </Button>
+    </section>
+  )
+}

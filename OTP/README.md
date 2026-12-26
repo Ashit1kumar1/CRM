@@ -1,0 +1,209 @@
+# OTP Account Service
+
+Spring Boot 4 / Maven application that:
+
+1. Accepts **name, email, course and mobile number**.
+2. Sends one **OTP to both the mobile number (SMS) and the email**.
+3. After the OTP is verified, **saves the customer to the database** and generates a **unique account number**
+   (also saved in the database).
+4. Uses the **account number as the login user** and a **fresh OTP as the password**. A successful login returns
+   a JWT bearer token.
+
+## Requirements
+
+- JDK 21+ (built and tested with JDK 27)
+- Maven 3.9+
+
+## Run
+
+```powershell
+mvn spring-boot:run
+```
+
+By default the app uses a file-based H2 database (`./data/otpdb`) and prints OTP SMS and email messages to the
+console (`log` provider), so you can try it without SMTP or SMS credentials.
+
+> If Maven cannot download dependencies because `~/.m2/settings.xml` points to an unreachable internal
+> repository, run with a settings file that mirrors Maven Central, e.g. `mvn -s settings-central.xml ...`.
+
+## Logging (Log4j2)
+
+Logging uses Log4j2 (`spring-boot-starter-log4j2`; the default Logback is excluded in `pom.xml`). Application code
+uses the Log4j API (`org.apache.logging.log4j.LogManager`). The configuration is in
+`src/main/resources/log4j2-spring.xml`:
+
+- Console output
+- `logs/otp-account-service.log`: all logs; rolls daily or at 10 MB and keeps 30 gzipped files
+- `logs/otp-account-service-error.log`: WARN and ERROR only
+
+Change the log folder with `-DLOG_PATH=<dir>` (or the `LOG_PATH` property), and change levels in the
+`<Loggers>` section or with `logging.level.<package>=DEBUG` in `application.yml`.
+
+## Swagger / OpenAPI
+
+The app runs on the embedded Tomcat server (port 8080). Once it is running:
+
+- Swagger UI: http://localhost:8080/swagger-ui/index.html
+- OpenAPI JSON: http://localhost:8080/v3/api-docs
+
+To call the secured `GET /api/accounts/me` from Swagger UI, log in with `POST /api/auth/login`, click
+**Authorize** and paste the returned `accessToken`.
+
+## API
+
+| Step | Method & path | Body | Result |
+|---|---|---|---|
+| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber"}` | `202` + `registrationId`; OTP sent to SMS and email |
+| List courses | `GET /api/courses` | – | `200` + list of offered courses (public) |
+| College details | `GET /api/college` | – | `200` + college details shown on the UI's register page (public) |
+| Resend registration OTP | `POST /api/registrations/{registrationId}/resend-otp` | – | `202` |
+| Verify registration OTP | `POST /api/registrations/{registrationId}/verify` | `{"otp"}` | `200` + customer incl. `accountNumber` (saved to DB) |
+| Request login OTP | `POST /api/auth/otp` | `{"accountNumber"}` | `202`; OTP sent to registered SMS and email |
+| Login | `POST /api/auth/login` | `{"accountNumber","otp"}` | `200` + `accessToken` (JWT) |
+| My account | `GET /api/accounts/me` | `Authorization: Bearer <token>` | `200` + customer |
+
+Errors are returned as RFC 7807 `application/problem+json`.
+
+### Input validation
+
+All inputs are trimmed before validation. Invalid input returns `400` with an `errors` list:
+
+| API | Field | Rule |
+|---|---|---|
+| Register | `name` | required, 2–100 chars, letters, spaces, `.` `'` `-` |
+| Register | `email` | required, valid email, max 254 chars (stored lower-case) |
+| Register | `course` | required, one of `GET /api/courses` (case-insensitive; saved with the configured spelling) |
+| Register | `mobileNumber` | required, `+` + valid ITU country code (e.g. `1`, `44`, `91`, `971`) + **exactly 10 digits**, e.g. `+919876543210`. Spaces, `-`, `.`, `()` are ignored |
+| Verify / Resend | `registrationId` (path) | must be a UUID |
+| Verify, Login | `otp` | required, exactly `app.otp.length` (6) digits |
+| Login OTP, Login | `accountNumber` | required, exactly `app.account.number-length` (12) digits, not starting with 0 |
+| All POST bodies | — | must be valid JSON |
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/registrations",
+  "errors": [
+    { "field": "mobileNumber", "message": "Mobile number must be + followed by country code and 10-digit number (e.g. +919876543210)" },
+    { "field": "name", "message": "Name is required" }
+  ]
+}
+```
+
+### Example (PowerShell)
+
+```powershell
+$u = 'http://localhost:8080'
+$r = Invoke-RestMethod -Method Post "$u/api/registrations" -ContentType 'application/json' `
+     -Body '{"name":"Ashit","email":"ashit@example.com","course":"MBA","mobileNumber":"+919812345678"}'
+# read the OTP from the console log (or your phone/email when real providers are configured)
+$c = Invoke-RestMethod -Method Post "$u/api/registrations/$($r.registrationId)/verify" -ContentType 'application/json' -Body '{"otp":"123456"}'
+Invoke-RestMethod -Method Post "$u/api/auth/otp" -ContentType 'application/json' -Body "{`"accountNumber`":`"$($c.accountNumber)`"}"
+$t = Invoke-RestMethod -Method Post "$u/api/auth/login" -ContentType 'application/json' -Body "{`"accountNumber`":`"$($c.accountNumber)`",`"otp`":`"654321`"}"
+Invoke-RestMethod "$u/api/accounts/me" -Headers @{ Authorization = "Bearer $($t.accessToken)" }
+```
+
+## Security behaviour
+
+- OTPs are 6 digits from `SecureRandom`, stored only as **BCrypt hashes**, **single-use**, valid for **5 minutes**,
+  and locked after **5 wrong attempts**. A **30 s cooldown** applies between OTP requests.
+- Customer data is **not** written to `customers` until the OTP is verified. Unverified registrations are kept in
+  `pending_registrations` and expire after 30 minutes. A scheduled job purges expired data.
+- Account numbers are 12 random digits (no leading zero). Uniqueness is checked before insert and enforced by a
+  unique DB constraint. Email and mobile number are also unique per customer.
+- The login-OTP endpoint gives the same response for unknown account numbers to prevent account enumeration.
+
+## Configuration
+
+All settings are in `src/main/resources/application.yml` and can be overridden with environment variables.
+
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET` | Base64 HMAC key (≥ 32 bytes). **Must** be set in production and be identical on every instance. If unset, a random key is generated at startup (logins end on restart). |
+| `EMAIL_PROVIDER` | `log` (default) or `smtp` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP settings (e.g. Gmail app password) |
+| `SMS_PROVIDER` | `log` (default), `smsgate` (free, Android phone) or `twilio` |
+| `SMSGATE_URL`, `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | SMSGate gateway URL and credentials |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | Twilio SMS credentials |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Used with the `mysql` profile |
+
+Use MySQL instead of H2:
+
+```powershell
+$env:DB_PASSWORD='secret'; mvn spring-boot:run "-Dspring-boot.run.profiles=mysql"
+```
+
+To plug in another SMS gateway, implement `notification.SmsSender` and register it as a bean.
+
+### Courses
+
+The courses offered at registration are configured, not hard-coded. Edit `config/courses.yml` (in the folder you
+start the app from) and save — **no restart needed**; the change is applied within a few seconds:
+
+```yaml
+app:
+  courses:
+    - MBA
+    - B.Tech CSE
+    - Data Science      # add, remove or reorder freely
+```
+
+- The list order is the order shown in the UI dropdown and returned by `GET /api/courses`.
+- Each entry: 2–100 chars, letters, digits, spaces and `. & ( ) + # / , ' -`. Duplicates (ignoring case) are dropped.
+  An invalid entry or an empty list stops the app at startup with a clear error.
+- The file is checked every 2 seconds (`app.courses-reload-interval`, default `PT2S`). The log shows
+  `Reloaded N courses ...`. If an edit is invalid (bad YAML, bad entry, empty list) it is logged as an error and
+  ignored: the last good list stays in use until you fix the file.
+- If `config/courses.yml` is missing at startup, the default list in `application.yml` is used. If it is deleted while
+  the app is running, the current list stays in use until the next restart.
+- Removing a course does not change existing accounts that already have it.
+
+### College details
+
+The college details shown beside the registration form in the UI (name, logo, headline, accreditations,
+highlights, featured programs, contact and brand colours) come from `config/college.yml` via `GET /api/college`.
+Every field is documented in that file.
+
+- Like the courses file, it is checked every 2 seconds (`app.college-reload-interval`) and applied without a restart;
+  refresh the browser to see the change. An invalid edit is logged as an error and ignored.
+- `name` is required. Colours must be `#RRGGBB`. `logo-url` must be `https://...` or `/file.png` (a file in the UI's
+  `public` folder). Use a dark `theme.primary` so the white text and button labels stay readable.
+- `featured-courses` picks which offered courses appear as program tiles; entries not in `courses.yml` are skipped,
+  and an empty list shows every offered course.
+- These details are only for display, so a missing or invalid file never stops the app: placeholder details are shown
+  instead, and the log says why.
+
+### Real OTP delivery (email + SMS)
+
+By default OTPs are only written to the log. To send them to the user's real mobile and inbox:
+
+```powershell
+.\setup-real-otp.ps1   # prompts for Gmail address + App Password and the SMS provider credentials (typed hidden)
+# then restart the app
+```
+
+The script writes `config/secrets.properties` (git-ignored, readable only by your Windows user), which the app imports
+on start-up; environment variables with the same names still take precedence. The start-up log shows the active
+channels, e.g. `OTP delivery channels: SMS via TwilioSmsSender, email via SmtpEmailSender`. Registration succeeds when
+at least one channel delivers; a failure on a channel is logged as `Failed to send OTP ...`.
+
+SMS providers (`SMS_PROVIDER`):
+
+| Provider | Cost | How |
+|---|---|---|
+| `smsgate` | Free (open source) | [SMSGate](https://sms-gate.app) app on an Android phone sends the SMS from its own SIM. Cloud mode (`https://api.sms-gate.app/3rdparty/v1`) or Local Server mode (`http://<phone-ip>:8080`). Variables: `SMSGATE_URL`, `SMSGATE_USERNAME`, `SMSGATE_PASSWORD`. |
+| `twilio` | Paid | Variables: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`. |
+| `log` | — | Default; OTP is only written to the log. |
+
+Notes: SMSGate messages count against the phone's SIM plan, and the phone must stay on with the app running. A Twilio
+**trial** account can only text numbers verified in the Twilio console, and prefixes messages with
+"Sent from your Twilio trial account".
+
+## Tests
+
+```powershell
+mvn test
+```

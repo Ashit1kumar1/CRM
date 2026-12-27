@@ -326,7 +326,7 @@ function DoneStep({ customer }: { customer: CustomerResponse }) {
         <div className="success-icon" aria-hidden="true">
           ✓
         </div>
-        <h1>Account created</h1>
+        <h1>Application Number</h1>
         <p className="muted">Welcome, {customer.name}! Use this account number to log in.</p>
       </header>
 

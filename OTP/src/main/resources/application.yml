@@ -3,7 +3,7 @@ spring:
     name: otp-account-service
   config:
     # Real OTP delivery credentials (created by setup-real-otp.ps1, never committed). Environment variables win.
-    # config/courses.yml overrides app.courses below without rebuilding the jar.
+    # config/courses.yml overrides app.course-levels below without rebuilding the jar.
     import:
       - optional:file:./config/secrets.properties
       - optional:file:./config/courses.yml
@@ -36,30 +36,32 @@ app:
     resend-cooldown: 30s
   registration:
     pending-validity: 30m
-  # Application number (login id) = state code + city code + course code + academic year + 6-digit sequence,
-  # e.g. MHPUBBA2027000001. The sequence restarts at 000001 for every state/city/course/year combination.
+  # Application number (login id) = state code + city code + course level code + course code + academic year
+  # + 6-digit sequence, e.g. MHPUUGBBA2027000001 (MH Maharashtra, PU Pune, UG, BBA, 2027, 000001).
+  # The sequence restarts at 000001 for every state/city/level/course/year combination.
   application-number:
     # Fixed academic year (e.g. 2027). Leave empty to derive it from today's date: from
     # next-session-from-month (9 = September) onwards the next year is used, so Dec 2026 -> 2027.
     academic-year:
     next-session-from-month: 9
     time-zone: Asia/Kolkata
-  # Courses offered at registration (GET /api/courses). Default list; config/courses.yml overrides it and is
-  # re-read automatically while the app runs (no restart needed).
-  courses:
-    - MBA
-    - BBA
-    - B.Tech CSE
-    - B.Tech ECE
-    - M.Tech
-    - MCA
-    - BCA
-    - B.Com
-    - M.Com
-    - B.Sc
-    - M.Sc
-    - BA
-    - MA
+  # Course levels and their courses (GET /api/course-levels, GET /api/courses?level=UG). config/courses.yml
+  # overrides this list and is re-read automatically while the app runs (no restart needed).
+  # code: 1-3 letters/digits in the application number; defaults to the first 3 letters of the level.
+  # A course can belong to one level only.
+  course-levels:
+    - level: UG
+      courses: [BBA, BCA, B.Com, B.Sc, BA, B.Tech CSE, B.Tech ECE]
+    - level: PG
+      courses: [MBA, MCA, M.Com, M.Sc, MA, M.Tech]
+    - level: Diploma
+      code: DIP
+      courses:
+        - D.Pharm
+        - Diploma in Civil Engineering
+        - Diploma in Mechanical Engineering
+        - Diploma in Computer Engineering
+        - Diploma in Electrical Engineering
   # Course code used in the application number (1-6 upper-case letters/digits, unique). Courses not listed
   # use their own letters and digits, e.g. "B.Com" -> BCOM; longer names must be listed here.
   course-codes:
@@ -67,6 +69,14 @@ app:
       code: BTCSE
     - course: B.Tech ECE
       code: BTECE
+    - course: Diploma in Civil Engineering
+      code: DCE
+    - course: Diploma in Mechanical Engineering
+      code: DME
+    - course: Diploma in Computer Engineering
+      code: DCSE
+    - course: Diploma in Electrical Engineering
+      code: DEE
   jwt:
     # Base64 encoded, >= 32 bytes. If JWT_SECRET is unset a random key is generated at startup (dev only).
     secret: ${JWT_SECRET:}

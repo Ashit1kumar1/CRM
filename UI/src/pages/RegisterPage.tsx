@@ -24,6 +24,7 @@ type Step =
 const EMPTY_FORM: RegistrationForm = {
   name: '',
   email: '',
+  courseLevel: '',
   course: '',
   countryCode: '+91',
   mobile: '',
@@ -31,7 +32,12 @@ const EMPTY_FORM: RegistrationForm = {
   cityId: '',
 }
 
-type CoursesState = { kind: 'loading' } | { kind: 'ready'; list: string[] } | { kind: 'error'; message: string }
+type LevelsState = { kind: 'loading' } | { kind: 'ready'; list: string[] } | { kind: 'error'; message: string }
+type CoursesState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ready'; list: string[] }
+  | { kind: 'error'; message: string }
 type OptionsState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; list: Option[] } | { kind: 'error'; message: string }
 
 export function RegisterPage() {
@@ -71,16 +77,35 @@ function DetailsStep({
   const [errors, setErrors] = useState<RegistrationErrors>({})
   const [serverError, setServerError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [courses, setCourses] = useState<CoursesState>({ kind: 'loading' })
+  const [levels, setLevels] = useState<LevelsState>({ kind: 'loading' })
+  const [courses, setCourses] = useState<CoursesState>({ kind: 'idle' })
+  const [coursesAttempt, setCoursesAttempt] = useState(0)
 
-  const fetchCourses = useCallback(() => {
+  const fetchLevels = useCallback(() => {
+    setLevels({ kind: 'loading' })
     api
-      .courses()
-      .then((list) => setCourses({ kind: 'ready', list }))
-      .catch((error: unknown) => setCourses({ kind: 'error', message: errorMessage(error) }))
+      .courseLevels()
+      .then((list) => setLevels({ kind: 'ready', list }))
+      .catch((error: unknown) => setLevels({ kind: 'error', message: errorMessage(error) }))
   }, [])
 
-  useEffect(fetchCourses, [fetchCourses])
+  useEffect(fetchLevels, [fetchLevels])
+
+  useEffect(() => {
+    if (!form.courseLevel) {
+      setCourses({ kind: 'idle' })
+      return
+    }
+    let current = true
+    setCourses({ kind: 'loading' })
+    api
+      .courses(form.courseLevel)
+      .then((list) => current && setCourses({ kind: 'ready', list }))
+      .catch((error: unknown) => current && setCourses({ kind: 'error', message: errorMessage(error) }))
+    return () => {
+      current = false
+    }
+  }, [form.courseLevel, coursesAttempt])
 
   const [states, setStates] = useState<OptionsState>({ kind: 'loading' })
   const [cities, setCities] = useState<OptionsState>({ kind: 'idle' })
@@ -117,10 +142,12 @@ function DetailsStep({
     setErrors((e) => ({ ...e, stateId: undefined, cityId: undefined }))
   }
 
-  function loadCourses() {
-    setCourses({ kind: 'loading' })
-    fetchCourses()
+  function selectCourseLevel(courseLevel: string) {
+    if (form.courseLevel === courseLevel) return
+    setForm((f) => ({ ...f, courseLevel, course: '' }))
+    setErrors((e) => ({ ...e, courseLevel: undefined, course: undefined }))
   }
+
   const update = (key: keyof RegistrationForm) => (value: string) => {
     if (form[key] === value) return
     setForm((f) => ({ ...f, [key]: value }))
@@ -141,6 +168,7 @@ function DetailsStep({
       const response = await api.register({
         name: normalizeSpaces(form.name),
         email,
+        courseLevel: form.courseLevel,
         course: form.course,
         mobileNumber: toMobileNumber(form.countryCode, form.mobile),
         stateId: Number(form.stateId),
@@ -271,41 +299,83 @@ function DetailsStep({
           </Field>
         </div>
 
-        <Field
-          id="course"
-          label="Course"
-          required
-          error={errors.course ?? (courses.kind === 'error' ? courses.message : undefined)}
-        >
-          <select
-            id="course"
-            value={form.course}
-            onChange={(e) => update('course')(e.target.value)}
-            aria-invalid={!!errors.course || courses.kind === 'error'}
-            aria-required="true"
-            disabled={courses.kind !== 'ready'}
+        <div className="field-row">
+          <Field
+            id="courseLevel"
+            label="Course level"
+            required
+            error={errors.courseLevel ?? (levels.kind === 'error' ? levels.message : undefined)}
           >
-            <option value="" disabled>
-              {courses.kind === 'loading'
-                ? 'Loading courses…'
-                : courses.kind === 'error'
-                  ? 'Courses unavailable'
-                  : 'Select a course'}
-            </option>
-            {courses.kind === 'ready'
-              ? courses.list.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))
-              : null}
-          </select>
-          {courses.kind === 'error' ? (
-            <Button variant="link" type="button" onClick={loadCourses}>
-              Retry loading courses
-            </Button>
-          ) : null}
-        </Field>
+            <select
+              id="courseLevel"
+              value={form.courseLevel}
+              onChange={(e) => selectCourseLevel(e.target.value)}
+              aria-invalid={!!errors.courseLevel || levels.kind === 'error'}
+              aria-required="true"
+              disabled={levels.kind !== 'ready' || levels.list.length === 0}
+            >
+              <option value="" disabled>
+                {levels.kind === 'loading'
+                  ? 'Loading levels…'
+                  : levels.kind === 'error'
+                    ? 'Levels unavailable'
+                    : 'Select UG, PG or Diploma'}
+              </option>
+              {levels.kind === 'ready'
+                ? levels.list.map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))
+                : null}
+            </select>
+            {levels.kind === 'error' ? (
+              <Button variant="link" type="button" onClick={fetchLevels}>
+                Retry loading levels
+              </Button>
+            ) : null}
+          </Field>
+
+          <Field
+            id="course"
+            label="Course"
+            required
+            error={errors.course ?? (courses.kind === 'error' ? courses.message : undefined)}
+          >
+            <select
+              id="course"
+              value={form.course}
+              onChange={(e) => update('course')(e.target.value)}
+              aria-invalid={!!errors.course || courses.kind === 'error'}
+              aria-required="true"
+              disabled={courses.kind !== 'ready' || courses.list.length === 0}
+            >
+              <option value="" disabled>
+                {courses.kind === 'idle'
+                  ? 'Select a course level first'
+                  : courses.kind === 'loading'
+                    ? 'Loading courses…'
+                    : courses.kind === 'error'
+                      ? 'Courses unavailable'
+                      : courses.list.length === 0
+                        ? 'No courses listed'
+                        : 'Select a course'}
+              </option>
+              {courses.kind === 'ready'
+                ? courses.list.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))
+                : null}
+            </select>
+            {courses.kind === 'error' ? (
+              <Button variant="link" type="button" onClick={() => setCoursesAttempt((n) => n + 1)}>
+                Retry loading courses
+              </Button>
+            ) : null}
+          </Field>
+        </div>
 
         <Field
           id="mobile"

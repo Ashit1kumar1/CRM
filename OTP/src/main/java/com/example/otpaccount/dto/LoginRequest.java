@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotBlank;
  * Login credentials: the application number is the username and the OTP is the password.
  */
 public record LoginRequest(
-        @Schema(description = "Application number (login user name); case-insensitive", example = "MHPUBBA2027000001")
+        @Schema(description = "Application number (login user name); case-insensitive", example = "MHPUUGBBA2027000001")
         @NotBlank(message = "Application number is required")
         @ValidAccountNumber
         String accountNumber,

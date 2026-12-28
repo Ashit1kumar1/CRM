@@ -46,6 +46,12 @@ public class PendingRegistration {
     @Column(name = "course_code", length = 6)
     private String courseCode;
 
+    @Column(name = "course_level", length = 30)
+    private String courseLevel;
+
+    @Column(name = "course_level_code", length = 3)
+    private String courseLevelCode;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -57,7 +63,7 @@ public class PendingRegistration {
 
     public PendingRegistration(String name, String email, String course, String mobileNumber, String state,
                                String city, String stateCode, String cityCode, String courseCode,
-                               Instant createdAt, Instant expiresAt) {
+                               String courseLevel, String courseLevelCode, Instant createdAt, Instant expiresAt) {
         this.id = UUID.randomUUID().toString();
         this.name = name;
         this.email = email;
@@ -68,6 +74,8 @@ public class PendingRegistration {
         this.stateCode = stateCode;
         this.cityCode = cityCode;
         this.courseCode = courseCode;
+        this.courseLevel = courseLevel;
+        this.courseLevelCode = courseLevelCode;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }
@@ -114,6 +122,14 @@ public class PendingRegistration {
 
     public String getCourseCode() {
         return courseCode;
+    }
+
+    public String getCourseLevel() {
+        return courseLevel;
+    }
+
+    public String getCourseLevelCode() {
+        return courseLevelCode;
     }
 
     public Instant getCreatedAt() {

@@ -31,7 +31,7 @@ export function LoginPage() {
     e?.preventDefault()
     setError('')
     if (!isValidApplicationNumber(accountNumber)) {
-      setError('Application number must be 8 to 20 letters and digits, e.g. MHPUBBA2027000001.')
+      setError('Application number must be 8 to 32 letters and digits, e.g. MHPUUGBBA2027000001.')
       return
     }
     setSending(true)
@@ -85,7 +85,7 @@ export function LoginPage() {
               autoComplete="username"
               autoCapitalize="characters"
               spellCheck={false}
-              placeholder="e.g. MHPUBBA2027000001"
+              placeholder="e.g. MHPUUGBBA2027000001"
               value={accountNumber}
               onChange={(e) => setAccountNumber(normalizeApplicationNumber(e.target.value))}
               aria-required="true"

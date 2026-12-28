@@ -8,8 +8,9 @@ import java.time.LocalDate;
 import org.springframework.stereotype.Component;
 
 /**
- * Builds application numbers: state code + city code + course code + academic year + 6-digit sequence,
- * e.g. MHPUBBA2027000001. The sequence starts at 000001 for every state/city/course/year combination.
+ * Builds application numbers: state code + city code + course level code + course code + academic year +
+ * 6-digit sequence, e.g. MHPUUGBBA2027000001. The sequence starts at 000001 for every
+ * state/city/level/course/year combination.
  */
 @Component
 public class ApplicationNumberGenerator {
@@ -37,8 +38,8 @@ public class ApplicationNumberGenerator {
      * Takes the next number for the prefix. Must run in the transaction that saves the customer: the sequence row
      * stays locked until it commits, and a rolled-back registration does not use up a number.
      */
-    public String next(String stateCode, String cityCode, String courseCode) {
-        String prefix = stateCode + cityCode + courseCode + academicYear();
+    public String next(String stateCode, String cityCode, String levelCode, String courseCode) {
+        String prefix = stateCode + cityCode + levelCode + courseCode + academicYear();
         ApplicationSequence sequence = sequenceRepository.findForUpdate(prefix)
                 .orElseGet(() -> sequenceRepository.saveAndFlush(ApplicationSequence.start(prefix)));
         long number = sequence.next();

@@ -83,11 +83,18 @@ public class RegistrationService {
                     .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
             String courseCode = courseCatalog.codeOf(course)
                     .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
+            String courseLevel = courseCatalog.levelOf(course)
+                    .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
+            if (!courseLevel.equalsIgnoreCase(request.courseLevel())) {
+                throw ApiException.badRequest(course + " is not a " + request.courseLevel() + " course.");
+            }
+            String levelCode = courseCatalog.levelCodeOf(courseLevel)
+                    .orElseThrow(() -> ApiException.badRequest("Course level is not offered."));
             Location location = resolveLocation(request);
             Instant now = clock.instant();
             PendingRegistration pending = pendingRepository.save(new PendingRegistration(request.name().trim(),
                     email, course, mobile, location.state(), location.city(), location.stateCode(),
-                    location.cityCode(), courseCode, now, now.plus(properties.registration().pendingValidity())));
+                    location.cityCode(), courseCode, courseLevel, levelCode, now, now.plus(properties.registration().pendingValidity())));
             return new PendingOtp(pending, otpService.issue(OtpPurpose.REGISTRATION, pending.getId()));
         });
 
@@ -110,12 +117,13 @@ public class RegistrationService {
 
     /**
      * Step 2: once the OTP is verified, persist the customer with a new application number
-     * (state + city + course + academic year + sequence, e.g. MHPUBBA2027000001).
+     * (state + city + course level + course + academic year + sequence, e.g. MHPUUGBBA2027000001).
      * The OTP check commits on its own first, so failed attempts count even if account creation fails.
      */
     public CustomerResponse verify(String registrationId, String otp) {
         PendingRegistration pending = loadActivePending(registrationId);
-        if (pending.getStateCode() == null || pending.getCityCode() == null || pending.getCourseCode() == null) {
+        if (pending.getStateCode() == null || pending.getCityCode() == null || pending.getCourseCode() == null
+                || pending.getCourseLevelCode() == null) {
             throw ApiException.gone("Registration has expired. Please register again.");
         }
 
@@ -143,9 +151,10 @@ public class RegistrationService {
                 return transactionTemplate.execute(status -> {
                     ensureNotAlreadyRegistered(pending.getEmail(), pending.getMobileNumber());
                     String applicationNumber = applicationNumberGenerator.next(pending.getStateCode(),
-                            pending.getCityCode(), pending.getCourseCode());
+                            pending.getCityCode(), pending.getCourseLevelCode(), pending.getCourseCode());
                     Customer saved = customerRepository.saveAndFlush(new Customer(applicationNumber,
-                            pending.getName(), pending.getEmail(), pending.getCourse(), pending.getMobileNumber(),
+                            pending.getName(), pending.getEmail(), pending.getCourse(), pending.getCourseLevel(),
+                            pending.getMobileNumber(),
                             pending.getState(), pending.getCity(), clock.instant()));
                     otpTokenRepository.deleteAllFor(OtpPurpose.REGISTRATION, pending.getId());
                     pendingRepository.deleteById(pending.getId());

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,7 +42,10 @@ import org.springframework.test.web.servlet.MockMvc;
         "app.otp.max-attempts=3",
         "app.notification.email.provider=log",
         "app.notification.sms.provider=log",
-        "app.courses=MBA, B.Tech CSE",
+        "app.course-levels[0].level=PG",
+        "app.course-levels[0].courses=MBA",
+        "app.course-levels[1].level=UG",
+        "app.course-levels[1].courses=B.Tech CSE",
         "app.courses-file=target/no-courses-file.yml",
         "app.college-file=target/no-college-file.yml"
 })
@@ -84,13 +88,14 @@ class RegistrationAndLoginFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Asha"))
                 .andExpect(jsonPath("$.course").value("MBA"))
+                .andExpect(jsonPath("$.courseLevel").value("PG"))
                 .andReturn().getResponse().getContentAsString();
         String accountNumber = JsonPath.read(verifyBody, "$.accountNumber");
         State state = stateRepository.findAllByOrderByNameAsc().get(0);
         String cityCode = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getCode();
         assertThat(state.getCode()).isEqualTo("AN");
-        assertThat(accountNumber).as("state + city + course + academic year + sequence")
-                .matches("AN" + cityCode + "MBA" + applicationNumberGenerator.academicYear() + "\\d{6}");
+        assertThat(accountNumber).as("state + city + course level + course + academic year + sequence")
+                .matches("AN" + cityCode + "PG" + "MBA" + applicationNumberGenerator.academicYear() + "\\d{6}");
         assertThat(customerRepository.findByAccountNumber(accountNumber)).isPresent();
 
         mockMvc.perform(get("/api/accounts/me")).andExpect(status().isUnauthorized());
@@ -177,9 +182,10 @@ class RegistrationAndLoginFlowTest {
                                 + "\"mobileNumber\":\"9876543210\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Validation failed"))
-                .andExpect(jsonPath("$.errors.length()").value(6))
+                .andExpect(jsonPath("$.errors.length()").value(7))
                 .andExpect(jsonPath("$.errors[?(@.field=='name')].message").value("Name is required"))
                 .andExpect(jsonPath("$.errors[?(@.field=='email')]").exists())
+                .andExpect(jsonPath("$.errors[?(@.field=='courseLevel')].message").value("Course level is required"))
                 .andExpect(jsonPath("$.errors[?(@.field=='course')]").exists())
                 .andExpect(jsonPath("$.errors[?(@.field=='mobileNumber')]").exists())
                 .andExpect(jsonPath("$.errors[?(@.field=='stateId')].message").value("State is required"))
@@ -197,7 +203,28 @@ class RegistrationAndLoginFlowTest {
     }
 
     @Test
-    void courseMustBeAnOfferedCourseAndIsSavedWithTheConfiguredSpelling() throws Exception {
+    void courseMustBeAnOfferedCourseOfTheSelectedLevelAndIsSavedWithTheConfiguredSpelling() throws Exception {
+        mockMvc.perform(get("/api/course-levels"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[\"PG\",\"UG\"]", true));
+        mockMvc.perform(get("/api/courses").param("level", "ug"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[\"B.Tech CSE\"]", true));
+        mockMvc.perform(get("/api/courses").param("level", "PhD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Neha", "neha@example.com", "+919800000004", "UG", "MBA")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("course"))
+                .andExpect(jsonPath("$.errors[0].message").value("MBA is not a UG course. Choose one of: B.Tech CSE"));
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Neha", "neha@example.com", "+919800000004", "PhD", "MBA")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("courseLevel"))
+                .andExpect(jsonPath("$.errors[0].message").value("Course level must be one of: PG, UG"));
+
         mockMvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
@@ -220,8 +247,9 @@ class RegistrationAndLoginFlowTest {
                         .content("{\"otp\":\"" + otp + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.course").value("B.Tech CSE"))
+                .andExpect(jsonPath("$.courseLevel").value("UG"))
                 .andExpect(jsonPath("$.accountNumber", org.hamcrest.Matchers.endsWith(
-                        "BTCSE" + applicationNumberGenerator.academicYear() + "000001")));
+                        "UGBTCSE" + applicationNumberGenerator.academicYear() + "000001")));
     }
 
     @Test
@@ -276,12 +304,12 @@ class RegistrationAndLoginFlowTest {
     }
 
     @Test
-    void applicationNumbersCountUpPerStateCityCourseAndYear() throws Exception {
+    void applicationNumbersCountUpPerStateCityLevelCourseAndYear() throws Exception {
         State bihar = stateRepository.findAllByOrderByNameAsc().stream()
                 .filter(s -> s.getName().equals("Bihar")).findFirst().orElseThrow();
         var gaya = cityRepository.findByStateIdOrderByNameAsc(bihar.getId()).stream()
                 .filter(c -> c.getName().equals("Gaya")).findFirst().orElseThrow();
-        String prefix = "BR" + gaya.getCode() + "MBA" + applicationNumberGenerator.academicYear();
+        String prefix = "BR" + gaya.getCode() + "PG" + "MBA" + applicationNumberGenerator.academicYear();
         assertThat(bihar.getCode()).isEqualTo("BR");
         assertThat(gaya.getCode()).matches("[A-Z]{2}");
 
@@ -392,18 +420,33 @@ class RegistrationAndLoginFlowTest {
     }
 
     private String registrationJson(String name, String email, String mobile, String course) {
+        return registrationJson(name, email, mobile, levelOf(course), course);
+    }
+
+    private String registrationJson(String name, String email, String mobile, String level, String course) {
         State state = stateRepository.findAllByOrderByNameAsc().get(0);
         Long city = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getId();
-        return registrationJson(name, email, mobile, course, state.getId(), city);
+        return registrationJson(name, email, mobile, level, course, state.getId(), city);
     }
 
     private static String registrationJson(String name, String email, String mobile, Long stateId, Long cityId) {
         return registrationJson(name, email, mobile, "MBA", stateId, cityId);
     }
 
+    /** Test courses: MBA is PG, B.Tech CSE is UG. */
+    private static String levelOf(String course) {
+        return course.strip().equalsIgnoreCase("MBA") ? "PG" : "UG";
+    }
+
     private static String registrationJson(String name, String email, String mobile, String course,
                                            Long stateId, Long cityId) {
-        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"" + course
+        return registrationJson(name, email, mobile, levelOf(course), course, stateId, cityId);
+    }
+
+    private static String registrationJson(String name, String email, String mobile, String level, String course,
+                                           Long stateId, Long cityId) {
+        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"courseLevel\":\"" + level
+                + "\",\"course\":\"" + course
                 + "\",\"mobileNumber\":\"" + mobile + "\",\"stateId\":" + stateId + ",\"cityId\":" + cityId + "}";
     }
 

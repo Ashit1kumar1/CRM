@@ -44,7 +44,7 @@ class CourseCatalogTest {
         catalog.reloadIfChanged();
         assertThat(catalog.courses()).as("invalid edit keeps the last good list").containsExactly("MBA", "Data Science");
 
-        Files.writeString(file, "app:\n  courses: [\n");
+        Files.writeString(file, "app:\n  course-levels: [\n");
         touch(file);
         catalog.reloadIfChanged();
         catalog.reloadIfChanged();
@@ -62,10 +62,56 @@ class CourseCatalogTest {
         assertThat(catalog.find("MBA")).isEmpty();
     }
 
+    @Test
+    void groupsCoursesByLevelWithLevelCodes() throws Exception {
+        Path file = dir.resolve("levels.yml");
+        CourseCatalog catalog = new CourseCatalog(new AppProperties(null, null, null, null, null, List.of(
+                new AppProperties.CourseLevel("UG", null, List.of("BBA", "B.Com")),
+                new AppProperties.CourseLevel("PG", null, List.of("MBA")),
+                new AppProperties.CourseLevel("Diploma", null, List.of("D.Pharm"))), List.of()), file);
+
+        assertThat(catalog.levels()).containsExactly("UG", "PG", "Diploma");
+        assertThat(catalog.courses()).containsExactly("BBA", "B.Com", "MBA", "D.Pharm");
+        assertThat(catalog.courses("ug")).containsExactly("BBA", "B.Com");
+        assertThat(catalog.courses("PhD")).isEmpty();
+        assertThat(catalog.levelOf("b.com")).contains("UG");
+        assertThat(catalog.findLevel("diploma")).contains("Diploma");
+        assertThat(catalog.levelCodeOf("Diploma")).as("first 3 letters by default").contains("DIP");
+        assertThat(catalog.levelCodeOf("PG")).contains("PG");
+
+        Files.writeString(file, """
+                app:
+                  course-levels:
+                    - level: UG
+                      courses: [BBA]
+                    - level: PG
+                      courses: [MBA, BBA]
+                """);
+        touch(file);
+        catalog.reloadIfChanged();
+        catalog.reloadIfChanged();
+        assertThat(catalog.courses()).as("a course under two levels is rejected")
+                .containsExactly("BBA", "B.Com", "MBA", "D.Pharm");
+
+        Files.writeString(file, """
+                app:
+                  course-levels:
+                    - level: Under Graduate
+                      code: U
+                      courses: [BBA]
+                """);
+        touch(file);
+        catalog.reloadIfChanged();
+        catalog.reloadIfChanged();
+        assertThat(catalog.levels()).containsExactly("Under Graduate");
+        assertThat(catalog.levelCodeOf("under graduate")).as("configured code").contains("U");
+    }
+
+    /** Writes the courses as one PG level. */
     private void write(Path file, String... courses) throws Exception {
-        StringBuilder yaml = new StringBuilder("app:\n  courses:\n");
+        StringBuilder yaml = new StringBuilder("app:\n  course-levels:\n    - level: PG\n      courses:\n");
         for (String course : courses) {
-            yaml.append("    - \"").append(course).append("\"\n");
+            yaml.append("        - \"").append(course).append("\"\n");
         }
         Files.writeString(file, yaml);
         touch(file);
@@ -77,7 +123,8 @@ class CourseCatalogTest {
     }
 
     private static AppProperties properties(String... courses) {
-        return new AppProperties(null, null, null, null, null, List.of(courses),
+        return new AppProperties(null, null, null, null, null,
+                List.of(new AppProperties.CourseLevel("PG", null, List.of(courses))),
                 List.of(new AppProperties.CourseCode("Data Science", "DS")));
     }
 }

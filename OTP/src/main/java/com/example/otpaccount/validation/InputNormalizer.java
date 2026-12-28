@@ -22,7 +22,7 @@ public final class InputNormalizer {
         return value == null ? null : value.replaceAll("[\\s().-]", "");
     }
 
-    /** Trims and upper-cases, so "mhpubba2027000001" logs in as MHPUBBA2027000001. */
+    /** Trims and upper-cases, so "mhpuugbba2027000001" logs in as MHPUUGBBA2027000001. */
     public static String applicationNumber(String value) {
         return value == null ? null : value.strip().toUpperCase(java.util.Locale.ROOT);
     }

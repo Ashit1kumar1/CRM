@@ -37,7 +37,7 @@ import java.util.stream.Stream;
  *
  * <p>System properties (all optional): {@code baseUrls} (comma separated; virtual users are spread round-robin,
  * e.g. over several instances), {@code steps} (default 50,200,500), {@code rampSeconds} (30),
- * {@code holdSeconds} (60), {@code course} (MBA), {@code otpDir}, {@code otpWaitSeconds} (15),
+ * {@code holdSeconds} (60), {@code courseLevel} (PG), {@code course} (MBA), {@code otpDir}, {@code otpWaitSeconds} (15),
  * {@code maxFailedPercent} (1), {@code p95Millis} (2000).
  */
 public class RegistrationLoginSimulation extends Simulation {
@@ -48,6 +48,7 @@ public class RegistrationLoginSimulation extends Simulation {
     private static final Duration RAMP = Duration.ofSeconds(Long.getLong("rampSeconds", 30));
     private static final Duration HOLD = Duration.ofSeconds(Long.getLong("holdSeconds", 60));
     private static final Duration OTP_WAIT = Duration.ofSeconds(Long.getLong("otpWaitSeconds", 15));
+    private static final String COURSE_LEVEL = System.getProperty("courseLevel", "PG");
     private static final String COURSE = System.getProperty("course", "MBA");
     private static final double MAX_FAILED_PERCENT = Double.parseDouble(System.getProperty("maxFailedPercent", "1"));
     private static final int P95_MILLIS = Integer.getInteger("p95Millis", 2000);
@@ -101,7 +102,7 @@ public class RegistrationLoginSimulation extends Simulation {
                     .check(status().is(200), jsonPath("$[*].id").findRandom().saveAs("cityId")))
             .exitHereIfFailed()
             .exec(http("POST /api/registrations").post("/api/registrations")
-                    .body(StringBody("{\"name\":\"Load Test User\",\"email\":\"#{email}\",\"course\":\"" + COURSE
+                    .body(StringBody("{\"name\":\"Load Test User\",\"email\":\"#{email}\",\"courseLevel\":\"" + COURSE_LEVEL + "\",\"course\":\"" + COURSE
                             + "\",\"mobileNumber\":\"#{mobile}\",\"stateId\":#{stateId},\"cityId\":#{cityId}}"))
                     .check(status().is(202), jmesPath("registrationId").saveAs("registrationId")))
             .exitHereIfFailed()

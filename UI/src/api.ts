@@ -1,6 +1,7 @@
 export interface RegistrationRequest {
   name: string
   email: string
+  courseLevel: string
   course: string
   mobileNumber: string
   stateId: number
@@ -24,6 +25,8 @@ export interface CustomerResponse {
   name: string
   email: string
   course: string
+  /** UG, PG, Diploma, ...; null for accounts created before course levels. */
+  courseLevel: string | null
   mobileNumber: string
   state: string | null
   city: string | null
@@ -142,7 +145,9 @@ export const api = {
 
   me: (token: string) => request<CustomerResponse>('/api/accounts/me', { token }),
 
-  courses: () => request<string[]>('/api/courses'),
+  courseLevels: () => request<string[]>('/api/course-levels'),
+
+  courses: (level: string) => request<string[]>(`/api/courses?level=${encodeURIComponent(level)}`),
 
   college: () => request<College>('/api/college'),
 

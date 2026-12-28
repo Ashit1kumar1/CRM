@@ -21,8 +21,8 @@ public class OpenApiConfig {
                         .description("""
                                 Register with name, email, state, city, course and mobile number (all required). An
                                 OTP is sent to both the mobile number and the email; once verified, the customer is
-                                saved with a unique application number: state + city + course + academic year +
-                                sequence, e.g. MHPUBBA2027000001. Log in with the application number as the user
+                                saved with a unique application number: state + city + course level + course + academic year +
+                                sequence, e.g. MHPUUGBBA2027000001. Log in with the application number as the user
                                 name and a fresh login OTP as the password to receive a JWT bearer token.
                                 """))
                 .components(new Components().addSecuritySchemes(BEARER_AUTH, new SecurityScheme()

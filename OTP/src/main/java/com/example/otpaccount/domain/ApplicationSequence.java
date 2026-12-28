@@ -10,14 +10,14 @@ import jakarta.persistence.Transient;
 import org.springframework.data.domain.Persistable;
 
 /**
- * Last sequence number handed out for one application number prefix (state + city + course + academic year).
+ * Last sequence number handed out for one application number prefix (state + city + course level + course + academic year).
  */
 @Entity
 @Table(name = "application_sequences")
 public class ApplicationSequence implements Persistable<String> {
 
     @Id
-    @Column(length = 14)
+    @Column(length = 24)
     private String prefix;
 
     @Column(name = "last_number", nullable = false)

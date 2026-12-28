@@ -41,7 +41,8 @@ import org.springframework.test.web.servlet.MockMvc;
         "app.otp.resend-cooldown=0s",
         "app.notification.email.provider=log",
         "app.notification.sms.provider=log",
-        "app.courses=MBA",
+        "app.course-levels[0].level=PG",
+        "app.course-levels[0].courses=MBA",
         "app.courses-file=target/no-courses-file.yml",
         "app.college-file=target/no-college-file.yml"
 })
@@ -71,7 +72,7 @@ class SingleConnectionPoolTest {
         Long city = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getId();
         String registered = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Pool","email":"pool@example.com","course":"MBA","mobileNumber":"%s",
+                                {"name":"Pool","email":"pool@example.com","courseLevel":"PG","course":"MBA","mobileNumber":"%s",
                                  "stateId":%d,"cityId":%d}
                                 """.formatted(mobile, state.getId(), city)))
                 .andExpect(status().isAccepted())

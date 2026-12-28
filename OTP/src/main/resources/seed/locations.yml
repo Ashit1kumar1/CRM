@@ -5,7 +5,7 @@
 #   INSERT INTO cities (name, code, state_id) SELECT 'Raxaul', 'RX', id FROM states WHERE name = 'Bihar';
 # Changes show up the next time the registration page loads (no restart needed).
 #
-# code: two-letter state code used at the start of application numbers (MH in MHPUBBA2027000001).
+# code: two-letter state code used at the start of application numbers (MH in MHPUUGBBA2027000001).
 # City codes are generated: two letters, unique within the state (Pune -> PU). See or change them with SQL:
 #   SELECT s.code, c.code, c.name FROM cities c JOIN states s ON s.id = c.state_id ORDER BY 1, 2;
 # A state or city added without a code gets one automatically the first time someone registers with it.

@@ -13,7 +13,7 @@ public record AppProperties(
         @DefaultValue ApplicationNumber applicationNumber,
         @DefaultValue Jwt jwt,
         @DefaultValue Notification notification,
-        @DefaultValue List<String> courses,
+        @DefaultValue List<CourseLevel> courseLevels,
         @DefaultValue List<CourseCode> courseCodes) {
 
     public record Otp(
@@ -28,7 +28,7 @@ public record AppProperties(
 
     /**
      * Application number = state code + city code + course code + academic year + 6-digit sequence,
-     * e.g. MHPUBBA2027000001.
+     * e.g. MHPUUGBBA2027000001.
      *
      * @param academicYear         fixed year to use; when null it is worked out from today's date
      * @param nextSessionFromMonth from this month (1-12) on, applications are for next year's session
@@ -38,6 +38,14 @@ public record AppProperties(
             Integer academicYear,
             @DefaultValue("9") int nextSessionFromMonth,
             @DefaultValue("Asia/Kolkata") ZoneId timeZone) {
+    }
+
+    /**
+     * A course level (e.g. UG, PG, Diploma) and the courses offered at that level. {@code code} (1-3 letters or
+     * digits) goes into application numbers after the city code; by default it is the first 3 letters/digits of
+     * the level in upper case (UG, PG, DIP).
+     */
+    public record CourseLevel(String level, String code, List<String> courses) {
     }
 
     /** Overrides the course code used in application numbers, e.g. B.Tech CSE -> BTCSE. */

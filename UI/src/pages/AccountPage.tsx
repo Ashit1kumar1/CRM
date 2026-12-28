@@ -51,7 +51,7 @@ export function AccountPage() {
           <dt>Email</dt>
           <dd>{customer.email}</dd>
           <dt>Course</dt>
-          <dd>{customer.course}</dd>
+          <dd>{customer.courseLevel ? ` (${customer.courseLevel})` : customer.course}</dd>
           <dt>Mobile number</dt>
           <dd>{customer.mobileNumber}</dd>
           <dt>State</dt>

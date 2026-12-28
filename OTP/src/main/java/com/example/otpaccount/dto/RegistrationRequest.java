@@ -1,5 +1,6 @@
 package com.example.otpaccount.dto;
 
+import com.example.otpaccount.validation.CourseOfLevel;
 import com.example.otpaccount.validation.InputNormalizer;
 import com.example.otpaccount.validation.OfferedCourse;
 import com.example.otpaccount.validation.ValidLocation;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @ValidLocation
+@CourseOfLevel
 public record RegistrationRequest(
         @Schema(description = "Full name: letters, spaces, dot, apostrophe or hyphen", example = "Ashit Kumar")
         @NotBlank(message = "Name is required")
@@ -26,7 +28,12 @@ public record RegistrationRequest(
         @Email(regexp = ValidationPatterns.EMAIL, message = "Email must be a valid email address")
         String email,
 
-        @Schema(description = "One of the offered courses from GET /api/courses (case-insensitive)", example = "MBA")
+        @Schema(description = "A course level from GET /api/course-levels (case-insensitive)", example = "UG")
+        @NotBlank(message = "Course level is required")
+        String courseLevel,
+
+        @Schema(description = "A course of the selected level from GET /api/courses?level={courseLevel} "
+                + "(case-insensitive)", example = "BBA")
         @NotBlank(message = "Course is required")
         @OfferedCourse
         String course,
@@ -51,6 +58,7 @@ public record RegistrationRequest(
     public RegistrationRequest {
         name = InputNormalizer.collapseSpaces(name);
         email = InputNormalizer.trim(email);
+        courseLevel = InputNormalizer.collapseSpaces(courseLevel);
         course = InputNormalizer.collapseSpaces(course);
         mobileNumber = InputNormalizer.phone(mobileNumber);
     }

@@ -53,8 +53,9 @@ To call the secured `GET /api/accounts/me` from Swagger UI, log in with `POST /a
 
 | Step | Method & path | Body | Result |
 |---|---|---|---|
-| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber","stateId","cityId"}` | `202` + `registrationId`; OTP sent to SMS and email |
-| List courses | `GET /api/courses` | – | `200` + list of offered courses (public) |
+| Register | `POST /api/registrations` | `{"name","email","courseLevel","course","mobileNumber","stateId","cityId"}` | `202` + `registrationId`; OTP sent to SMS and email |
+| List course levels | `GET /api/course-levels` | – | `200` + levels, e.g. `["UG","PG","Diploma"]` (public) |
+| List courses | `GET /api/courses?level=UG` | – | `200` + courses of that level (case-insensitive; all courses without `level`, `[]` for an unknown level) (public) |
 | List states | `GET /api/states` | – | `200` + `[{"id","name"}]` sorted by name, from the `states` table (public) |
 | List cities of a state | `GET /api/states/{stateId}/cities` | – | `200` + `[{"id","name"}]` sorted by name, from the `cities` table (public; empty for an unknown state) |
 | College details | `GET /api/college` | – | `200` + college details shown on the UI's register page (public) |
@@ -74,13 +75,14 @@ All inputs are trimmed before validation. Invalid input returns `400` with an `e
 |---|---|---|
 | Register | `name` | required, 2–100 chars, letters, spaces, `.` `'` `-` |
 | Register | `email` | required, valid email, max 254 chars (stored lower-case) |
-| Register | `course` | required, one of `GET /api/courses` (case-insensitive; saved with the configured spelling) |
+| Register | `courseLevel` | required, one of `GET /api/course-levels` (case-insensitive) |
+| Register | `course` | required, one of `GET /api/courses?level=<courseLevel>` (a course of another level is rejected; saved with the configured spelling) |
 | Register | `mobileNumber` | required, `+` + valid ITU country code (e.g. `1`, `44`, `91`, `971`) + **exactly 10 digits**, e.g. `+919876543210`. Spaces, `-`, `.`, `()` are ignored |
 | Register | `stateId` | required; an id from `GET /api/states` |
 | Register | `cityId` | required; an id from `GET /api/states/{stateId}/cities` of the selected state. The state and city **names** are saved with the customer and returned by `GET /api/accounts/me` |
 | Verify / Resend | `registrationId` (path) | must be a UUID |
 | Verify, Login | `otp` | required, exactly `app.otp.length` (6) digits |
-| Login OTP, Login | `accountNumber` | required application number, 8–20 letters and digits (case-insensitive, e.g. `MHPUBBA2027000001`; 12-digit numbers of older accounts still work) |
+| Login OTP, Login | `accountNumber` | required application number, 8–32 letters and digits (case-insensitive, e.g. `MHPUUGBBA2027000001`; 12-digit numbers of older accounts still work) |
 | All POST bodies | — | must be valid JSON |
 
 ```json
@@ -127,20 +129,23 @@ Invoke-RestMethod "$u/api/accounts/me" -Headers @{ Authorization = "Bearer $($t.
 The application number (API field `accountNumber`) is the login user name. It is built as
 
 ```
-State code + City code + Course code + Academic year + Sequence
-   MH           PU          BBA            2027         000001     = MHPUBBA2027000001
+State code + City code + Level code + Course code + Academic year + Sequence
+   MH           PU          UG           BBA            2027         000001     = MHPUUGBBA2027000001
 ```
 
 | Part | Rule | Where to change it |
 |---|---|---|
 | State code | 2 letters, standard code (MH, BR, DL, …) | `code:` per state in `src/main/resources/seed/locations.yml`; for an existing DB: `UPDATE states SET code='XX' WHERE name='…'` |
 | City code | 2 letters, unique within the state, derived from the name (Pune → PU, Navi Mumbai → NM; on a clash the next free pair, e.g. Nashik → NS) | `UPDATE cities SET code='XY' WHERE name='…'` (a city added with SQL gets a code automatically) |
+| Level code | 1–3 letters/digits from the course level chosen in the UI: UG, PG, DIP (Diploma) | `code:` per level under `app.course-levels` |
 | Course code | 1–6 letters/digits: the course's letters and digits (BBA, B.Com → BCOM) unless set under `app.course-codes` (B.Tech CSE → BTCSE) | `app.course-codes` in `application.yml` or `config/courses.yml` (longer names must be listed) |
 | Academic year | `app.application-number.academic-year` if set; otherwise the current year, or next year from `next-session-from-month` (default 9 = September) onwards, so Dec 2026 → 2027 | `app.application-number.*` |
-| Sequence | 6 digits, starts at 000001 for every state + city + course + year combination (table `application_sequences`) | – |
+| Sequence | 6 digits, starts at 000001 for every state + city + level + course + year combination (table `application_sequences`) | – |
 
 Codes are fixed when the registration OTP is sent. Changing a code affects new registrations only; existing
-customers keep their numbers.
+customers keep their numbers. At startup the app widens `customers.account_number` (to 32) and
+`application_sequences.prefix` (to 24) in an existing database, because Hibernate `ddl-auto: update` adds columns but
+never resizes them (`config/SchemaUpgrades.java`).
 
 ## Configuration
 
@@ -166,18 +171,30 @@ To plug in another SMS gateway, implement `notification.SmsSender` and register 
 
 ### Courses
 
-The courses offered at registration are configured, not hard-coded. Edit `config/courses.yml` (in the folder you
-start the app from) and save — **no restart needed**; the change is applied within a few seconds:
+The courses offered at registration are configured, not hard-coded, grouped by course level (the UI shows a level
+dropdown, then the courses of that level). Edit `config/courses.yml` (in the folder you start the app from) and
+save — **no restart needed**; the change is applied within a few seconds:
 
 ```yaml
 app:
-  courses:
-    - MBA
-    - B.Tech CSE
-    - Data Science      # add, remove or reorder freely
+  course-levels:
+    - level: UG
+      code: UG                 # goes into the application number
+      courses: [BBA, BCA, B.Com, B.Tech CSE]
+    - level: PG
+      code: PG
+      courses: [MBA, MCA, M.Tech]
+    - level: Diploma
+      code: DIP
+      courses: [D.Pharm, Diploma in Civil Engineering]
+  course-codes:                # only for names whose letters/digits exceed 6 characters
+    B.Tech CSE: BTCSE
+    Diploma in Civil Engineering: DCE
 ```
 
-- The list order is the order shown in the UI dropdown and returned by `GET /api/courses`.
+- The list order is the order shown in the UI dropdowns and returned by `GET /api/course-levels` / `GET /api/courses`.
+- A level needs at least one course; a course may belong to one level only. A level `code` is 1–3 letters/digits and
+  unique (default: the first 3 letters/digits of the level name).
 - Each entry: 2–100 chars, letters, digits, spaces and `. & ( ) + # / , ' -`. Duplicates (ignoring case) are dropped.
   An invalid entry or an empty list stops the app at startup with a clear error.
 - The file is checked every 2 seconds (`app.courses-reload-interval`, default `PT2S`). The log shows

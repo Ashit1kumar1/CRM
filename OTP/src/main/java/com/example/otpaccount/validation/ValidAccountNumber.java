@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
 
 /**
  * Application number (login id): 8-20 upper-case letters and digits. Covers new numbers such as
- * MHPUBBA2027000001 and the 12-digit numbers of older accounts. Null/empty values are left to {@code @NotBlank}.
+ * MHPUUGBBA2027000001 and the 12-digit numbers of older accounts. Null/empty values are left to {@code @NotBlank}.
  */
 @Documented
 @Constraint(validatedBy = AccountNumberValidator.class)

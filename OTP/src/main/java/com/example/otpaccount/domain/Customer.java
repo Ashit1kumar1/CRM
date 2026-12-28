@@ -16,7 +16,7 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "account_number", nullable = false, unique = true, length = 20, updatable = false)
+    @Column(name = "account_number", nullable = false, unique = true, length = 32, updatable = false)
     private String accountNumber;
 
     @Column(nullable = false, length = 100)
@@ -27,6 +27,10 @@ public class Customer {
 
     @Column(nullable = false, length = 100)
     private String course;
+
+    /** UG, PG, Diploma, ...; null for customers registered before course levels existed. */
+    @Column(name = "course_level", length = 30)
+    private String courseLevel;
 
     @Column(name = "mobile_number", nullable = false, unique = true, length = 16)
     private String mobileNumber;
@@ -43,12 +47,13 @@ public class Customer {
     protected Customer() {
     }
 
-    public Customer(String accountNumber, String name, String email, String course, String mobileNumber,
-                    String state, String city, Instant createdAt) {
+    public Customer(String accountNumber, String name, String email, String course, String courseLevel,
+                    String mobileNumber, String state, String city, Instant createdAt) {
         this.accountNumber = accountNumber;
         this.name = name;
         this.email = email;
         this.course = course;
+        this.courseLevel = courseLevel;
         this.mobileNumber = mobileNumber;
         this.state = state;
         this.city = city;
@@ -73,6 +78,10 @@ public class Customer {
 
     public String getCourse() {
         return course;
+    }
+
+    public String getCourseLevel() {
+        return courseLevel;
     }
 
     public String getMobileNumber() {

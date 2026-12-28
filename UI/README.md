@@ -9,12 +9,13 @@ React 19 + TypeScript + Vite frontend for the Spring Boot **OTP Account Service*
   headline, program tiles, highlights, admissions banner, contact and brand colours) from `GET /api/college`,
   configured in the backend's `config/college.yml` (no restart needed). The right side is the form: name, email,
   State and City (states load with the page from `GET /api/states`; picking a state, e.g. Bihar, loads its cities
-  from `GET /api/states/{id}/cities` — both come from the backend database), course (dropdown loaded from
-  `GET /api/courses`, configured in the backend's `config/courses.yml`) and mobile number (country code + 10
+  from `GET /api/states/{id}/cities` — both come from the backend database), Course level (UG / PG / Diploma, loaded
+  from `GET /api/course-levels`) and Course (loaded from `GET /api/courses?level=…` once a level is picked; changing the
+  level clears the course; both configured in the backend's `config/courses.yml`) and mobile number (country code + 10
   digits). All fields are required (marked with a red *), with the same
   validation rules as the backend. The page then asks for the OTP sent to your email, shows a
   5-minute expiry countdown and lets you resend after 30 seconds. After verification it shows
-  your new **application number** (state + city + course + academic year + sequence, e.g. `MHPUBBA2027000001`). On narrow screens the two columns stack.
+  your new **application number** (state + city + course level + course + academic year + sequence, e.g. `MHPUUGBBA2027000001`). On narrow screens the two columns stack.
 - **Log in**: enter the application number (letters are upper-cased as you type), receive an OTP by email, and log in with it (the OTP is the password).
 - **My account**: shows your saved details (`GET /api/accounts/me`, using the JWT returned by login). Log out clears the session.
 

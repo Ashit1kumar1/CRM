@@ -54,6 +54,10 @@ export function AccountPage() {
           <dd>{customer.course}</dd>
           <dt>Mobile number</dt>
           <dd>{customer.mobileNumber}</dd>
+          <dt>State</dt>
+          <dd>{customer.state ?? '—'}</dd>
+          <dt>City</dt>
+          <dd>{customer.city ?? '—'}</dd>
           <dt>Member since</dt>
           <dd>{new Date(customer.createdAt).toLocaleString()}</dd>
         </dl>

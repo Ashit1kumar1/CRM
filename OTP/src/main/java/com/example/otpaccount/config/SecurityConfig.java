@@ -41,7 +41,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/registrations", "/api/registrations/*/verify",
                                 "/api/registrations/*/resend-otp", "/api/auth/otp", "/api/auth/login").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/courses", "/api/college", "/swagger-ui.html",
+                        .requestMatchers(HttpMethod.GET, "/api/courses", "/api/college", "/api/states",
+                                "/api/states/*/cities", "/swagger-ui.html",
                                 "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs.jwt(Customizer.withDefaults()));

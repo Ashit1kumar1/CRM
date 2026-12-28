@@ -9,7 +9,9 @@ React 19 + TypeScript + Vite frontend for the Spring Boot **OTP Account Service*
   headline, program tiles, highlights, admissions banner, contact and brand colours) from `GET /api/college`,
   configured in the backend's `config/college.yml` (no restart needed). The right side is the form: name, email,
   course (dropdown loaded from `GET /api/courses`, configured in the backend's
-  `config/courses.yml`), mobile number (country code + 10 digits), with the same
+  `config/courses.yml`), mobile number (country code + 10 digits), and optional State and City
+  (states load with the page from `GET /api/states`; picking a state, e.g. Bihar, loads its cities from
+  `GET /api/states/{id}/cities` — both come from the backend database), with the same
   validation rules as the backend. The page then asks for the OTP sent to your email, shows a
   5-minute expiry countdown and lets you resend after 30 seconds. After verification it shows
   your new 12-digit **account number**. On narrow screens the two columns stack.

@@ -3,6 +3,14 @@ export interface RegistrationRequest {
   email: string
   course: string
   mobileNumber: string
+  stateId?: number
+  cityId?: number
+}
+
+/** A state or city from GET /api/states and GET /api/states/{id}/cities. */
+export interface Option {
+  id: number
+  name: string
 }
 
 export interface RegistrationResponse {
@@ -17,6 +25,8 @@ export interface CustomerResponse {
   email: string
   course: string
   mobileNumber: string
+  state: string | null
+  city: string | null
   createdAt: string
 }
 
@@ -135,6 +145,10 @@ export const api = {
   courses: () => request<string[]>('/api/courses'),
 
   college: () => request<College>('/api/college'),
+
+  states: () => request<Option[]>('/api/states'),
+
+  cities: (stateId: number) => request<Option[]>(`/api/states/${stateId}/cities`),
 }
 
 export function errorMessage(error: unknown): string {

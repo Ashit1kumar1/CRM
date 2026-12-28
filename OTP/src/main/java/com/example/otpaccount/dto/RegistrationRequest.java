@@ -2,6 +2,7 @@ package com.example.otpaccount.dto;
 
 import com.example.otpaccount.validation.InputNormalizer;
 import com.example.otpaccount.validation.OfferedCourse;
+import com.example.otpaccount.validation.ValidLocation;
 import com.example.otpaccount.validation.ValidationPatterns;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+@ValidLocation
 public record RegistrationRequest(
         @Schema(description = "Full name: letters, spaces, dot, apostrophe or hyphen", example = "Ashit Kumar")
         @NotBlank(message = "Name is required")
@@ -33,7 +35,14 @@ public record RegistrationRequest(
         @NotBlank(message = "Mobile number is required")
         @Pattern(regexp = ValidationPatterns.MOBILE,
                 message = "Mobile number must be + followed by country code and 10-digit number (e.g. +919876543210)")
-        String mobileNumber) {
+        String mobileNumber,
+
+        @Schema(description = "Optional. A state id from GET /api/states", example = "4", nullable = true)
+        Long stateId,
+
+        @Schema(description = "Optional. A city id from GET /api/states/{stateId}/cities. Requires stateId.",
+                example = "61", nullable = true)
+        Long cityId) {
 
     public RegistrationRequest {
         name = InputNormalizer.collapseSpaces(name);

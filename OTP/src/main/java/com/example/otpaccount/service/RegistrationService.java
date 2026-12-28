@@ -1,17 +1,21 @@
 package com.example.otpaccount.service;
 
 import com.example.otpaccount.config.AppProperties;
+import com.example.otpaccount.domain.City;
 import com.example.otpaccount.domain.Customer;
 import com.example.otpaccount.domain.OtpPurpose;
 import com.example.otpaccount.domain.PendingRegistration;
+import com.example.otpaccount.domain.State;
 import com.example.otpaccount.dto.CustomerResponse;
 import com.example.otpaccount.dto.RegistrationRequest;
 import com.example.otpaccount.dto.RegistrationResponse;
 import com.example.otpaccount.exception.ApiException;
 import com.example.otpaccount.notification.OtpNotificationService;
+import com.example.otpaccount.repository.CityRepository;
 import com.example.otpaccount.repository.CustomerRepository;
 import com.example.otpaccount.repository.OtpTokenRepository;
 import com.example.otpaccount.repository.PendingRegistrationRepository;
+import com.example.otpaccount.repository.StateRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
@@ -32,6 +36,8 @@ public class RegistrationService {
     private final OtpNotificationService notificationService;
     private final AccountNumberGenerator accountNumberGenerator;
     private final CourseCatalog courseCatalog;
+    private final StateRepository stateRepository;
+    private final CityRepository cityRepository;
     private final AppProperties properties;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
@@ -40,6 +46,7 @@ public class RegistrationService {
                                OtpTokenRepository otpTokenRepository, OtpService otpService,
                                OtpNotificationService notificationService,
                                AccountNumberGenerator accountNumberGenerator, CourseCatalog courseCatalog,
+                               StateRepository stateRepository, CityRepository cityRepository,
                                AppProperties properties, Clock clock, TransactionTemplate transactionTemplate) {
         this.transactionTemplate = transactionTemplate;
         this.pendingRepository = pendingRepository;
@@ -49,6 +56,8 @@ public class RegistrationService {
         this.notificationService = notificationService;
         this.accountNumberGenerator = accountNumberGenerator;
         this.courseCatalog = courseCatalog;
+        this.stateRepository = stateRepository;
+        this.cityRepository = cityRepository;
         this.properties = properties;
         this.clock = clock;
     }
@@ -65,9 +74,11 @@ public class RegistrationService {
             ensureNotAlreadyRegistered(email, mobile);
             String course = courseCatalog.find(request.course())
                     .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
+            Location location = resolveLocation(request);
             Instant now = clock.instant();
             PendingRegistration pending = pendingRepository.save(new PendingRegistration(request.name().trim(),
-                    email, course, mobile, now, now.plus(properties.registration().pendingValidity())));
+                    email, course, mobile, location.state(), location.city(), now,
+                    now.plus(properties.registration().pendingValidity())));
             return new PendingOtp(pending, otpService.issue(OtpPurpose.REGISTRATION, pending.getId()));
         });
 
@@ -107,7 +118,7 @@ public class RegistrationService {
             ensureNotAlreadyRegistered(pending.getEmail(), pending.getMobileNumber());
             Customer saved = customerRepository.saveAndFlush(new Customer(accountNumberGenerator.generateUnique(),
                     pending.getName(), pending.getEmail(), pending.getCourse(), pending.getMobileNumber(),
-                    clock.instant()));
+                    pending.getState(), pending.getCity(), clock.instant()));
             otpTokenRepository.deleteAllFor(OtpPurpose.REGISTRATION, pending.getId());
             pendingRepository.delete(pending);
             return saved;
@@ -119,6 +130,22 @@ public class RegistrationService {
     }
 
     private record PendingOtp(PendingRegistration pending, OtpService.IssuedOtp otp) {
+    }
+
+    private record Location(String state, String city) {
+    }
+
+    /** Looks up the names to store; {@code @ValidLocation} has already checked the ids. */
+    private Location resolveLocation(RegistrationRequest request) {
+        if (request.stateId() == null) {
+            return new Location(null, null);
+        }
+        String state = stateRepository.findById(request.stateId()).map(State::getName)
+                .orElseThrow(() -> ApiException.badRequest("State is not valid."));
+        String city = request.cityId() == null ? null
+                : cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).map(City::getName)
+                        .orElseThrow(() -> ApiException.badRequest("City is not in the selected state."));
+        return new Location(state, city);
     }
 
     private void sendRegistrationOtp(PendingOtp issued) {

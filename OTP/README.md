@@ -53,8 +53,10 @@ To call the secured `GET /api/accounts/me` from Swagger UI, log in with `POST /a
 
 | Step | Method & path | Body | Result |
 |---|---|---|---|
-| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber"}` | `202` + `registrationId`; OTP sent to SMS and email |
+| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber","stateId"?,"cityId"?}` | `202` + `registrationId`; OTP sent to SMS and email |
 | List courses | `GET /api/courses` | – | `200` + list of offered courses (public) |
+| List states | `GET /api/states` | – | `200` + `[{"id","name"}]` sorted by name, from the `states` table (public) |
+| List cities of a state | `GET /api/states/{stateId}/cities` | – | `200` + `[{"id","name"}]` sorted by name, from the `cities` table (public; empty for an unknown state) |
 | College details | `GET /api/college` | – | `200` + college details shown on the UI's register page (public) |
 | Resend registration OTP | `POST /api/registrations/{registrationId}/resend-otp` | – | `202` |
 | Verify registration OTP | `POST /api/registrations/{registrationId}/verify` | `{"otp"}` | `200` + customer incl. `accountNumber` (saved to DB) |
@@ -74,6 +76,8 @@ All inputs are trimmed before validation. Invalid input returns `400` with an `e
 | Register | `email` | required, valid email, max 254 chars (stored lower-case) |
 | Register | `course` | required, one of `GET /api/courses` (case-insensitive; saved with the configured spelling) |
 | Register | `mobileNumber` | required, `+` + valid ITU country code (e.g. `1`, `44`, `91`, `971`) + **exactly 10 digits**, e.g. `+919876543210`. Spaces, `-`, `.`, `()` are ignored |
+| Register | `stateId` | optional; an id from `GET /api/states`. Required if `cityId` is given |
+| Register | `cityId` | optional; an id from `GET /api/states/{stateId}/cities` of the selected state. The state and city **names** are saved with the customer and returned by `GET /api/accounts/me` |
 | Verify / Resend | `registrationId` (path) | must be a UUID |
 | Verify, Login | `otp` | required, exactly `app.otp.length` (6) digits |
 | Login OTP, Login | `accountNumber` | required, exactly `app.account.number-length` (12) digits, not starting with 0 |
@@ -175,6 +179,26 @@ Every field is documented in that file.
   and an empty list shows every offered course.
 - These details are only for display, so a missing or invalid file never stops the app: placeholder details are shown
   instead, and the log says why.
+
+### States and cities
+
+The State and City dropdowns are read from the database tables `states (id, name)` and
+`cities (id, name, state_id)`. The DB is the source of truth:
+
+- On startup, if the `states` table is **empty**, it is seeded from `src/main/resources/seed/locations.yml`
+  (all 28 states and 8 union territories of India with their major cities). The log shows
+  `Seeded N states and M cities ...`. If the table already has rows, the file is ignored, so your DB edits are kept.
+- Use another seed file with `app.locations.seed-file` (e.g. `file:config/locations.yml`).
+- Add, rename or remove values directly in the DB — **no restart needed**; the next page load shows them:
+
+```sql
+INSERT INTO cities (name, state_id) SELECT 'Rajgir', id FROM states WHERE name = 'Bihar';
+INSERT INTO states (name) VALUES ('New State');
+```
+
+  With H2, connect any SQL client (e.g. DBeaver or the H2 shell) to `jdbc:h2:file:./data/otpdb;AUTO_SERVER=TRUE`
+  (user `sa`, empty password) — `AUTO_SERVER` lets it connect while the app is running. With MySQL, use your usual client.
+- Customers store the state/city **names** at registration time, so later DB edits don't change existing accounts.
 
 ### Real OTP delivery (email + SMS)
 

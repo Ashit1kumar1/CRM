@@ -31,6 +31,12 @@ public class Customer {
     @Column(name = "mobile_number", nullable = false, unique = true, length = 16)
     private String mobileNumber;
 
+    @Column(length = 100)
+    private String state;
+
+    @Column(length = 100)
+    private String city;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -38,12 +44,14 @@ public class Customer {
     }
 
     public Customer(String accountNumber, String name, String email, String course, String mobileNumber,
-                    Instant createdAt) {
+                    String state, String city, Instant createdAt) {
         this.accountNumber = accountNumber;
         this.name = name;
         this.email = email;
         this.course = course;
         this.mobileNumber = mobileNumber;
+        this.state = state;
+        this.city = city;
         this.createdAt = createdAt;
     }
 
@@ -69,6 +77,14 @@ public class Customer {
 
     public String getMobileNumber() {
         return mobileNumber;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public String getCity() {
+        return city;
     }
 
     public Instant getCreatedAt() {

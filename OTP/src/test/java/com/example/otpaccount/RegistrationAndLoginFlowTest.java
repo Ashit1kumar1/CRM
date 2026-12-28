@@ -134,6 +134,8 @@ class RegistrationAndLoginFlowTest {
                 .andExpect(jsonPath("$.paths['/api/auth/login'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/courses'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/college'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/states'].get").exists())
+                .andExpect(jsonPath("$.paths['/api/states/{stateId}/cities'].get").exists())
                 .andExpect(jsonPath("$.paths['/api/accounts/me'].get.security[0].bearerAuth").exists());
     }
 
@@ -199,6 +201,51 @@ class RegistrationAndLoginFlowTest {
                         .content("{\"otp\":\"" + otp + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.course").value("B.Tech CSE"));
+    }
+
+    @Test
+    void stateAndCityComeFromTheDatabaseAndAreSavedByName() throws Exception {
+        String states = mockMvc.perform(get("/api/states"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(36))
+                .andExpect(jsonPath("$[0].name").value("Andaman and Nicobar Islands"))
+                .andReturn().getResponse().getContentAsString();
+        long bihar = ((Number) JsonPath.<List<Object>>read(states, "$[?(@.name=='Bihar')].id").get(0)).longValue();
+        long delhi = ((Number) JsonPath.<List<Object>>read(states, "$[?(@.name=='Delhi')].id").get(0)).longValue();
+
+        String cities = mockMvc.perform(get("/api/states/{id}/cities", bihar))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='Patna')]").exists())
+                .andExpect(jsonPath("$[?(@.name=='Gaya')]").exists())
+                .andExpect(jsonPath("$[?(@.name=='Pune')]").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long patna = ((Number) JsonPath.<List<Object>>read(cities, "$[?(@.name=='Patna')].id").get(0)).longValue();
+
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", delhi, patna)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("cityId"))
+                .andExpect(jsonPath("$.errors[0].message").value("City is not in the selected state"));
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", null, patna)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("stateId"));
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", 999999L, null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("State is not valid"));
+
+        String body = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", bihar, patna)))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String otp = lastOtpSentTo("+919800000005", "sita@example.com");
+        mockMvc.perform(post("/api/registrations/{id}/verify", JsonPath.<String>read(body, "$.registrationId"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("Bihar"))
+                .andExpect(jsonPath("$.city").value("Patna"));
     }
 
     @Test
@@ -288,6 +335,11 @@ class RegistrationAndLoginFlowTest {
     private static String registrationJson(String name, String email, String mobile, String course) {
         return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"" + course
                 + "\",\"mobileNumber\":\"" + mobile + "\"}";
+    }
+
+    private static String registrationJson(String name, String email, String mobile, Long stateId, Long cityId) {
+        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"MBA\",\"mobileNumber\":\""
+                + mobile + "\",\"stateId\":" + stateId + ",\"cityId\":" + cityId + "}";
     }
 
     private static String loginJson(String accountNumber, String otp) {

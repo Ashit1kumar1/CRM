@@ -30,6 +30,12 @@ public class PendingRegistration {
     @Column(name = "mobile_number", nullable = false, length = 16)
     private String mobileNumber;
 
+    @Column(length = 100)
+    private String state;
+
+    @Column(length = 100)
+    private String city;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -39,13 +45,15 @@ public class PendingRegistration {
     protected PendingRegistration() {
     }
 
-    public PendingRegistration(String name, String email, String course, String mobileNumber, Instant createdAt,
-                               Instant expiresAt) {
+    public PendingRegistration(String name, String email, String course, String mobileNumber, String state,
+                               String city, Instant createdAt, Instant expiresAt) {
         this.id = UUID.randomUUID().toString();
         this.name = name;
         this.email = email;
         this.course = course;
         this.mobileNumber = mobileNumber;
+        this.state = state;
+        this.city = city;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }
@@ -72,6 +80,14 @@ public class PendingRegistration {
 
     public String getMobileNumber() {
         return mobileNumber;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public String getCity() {
+        return city;
     }
 
     public Instant getCreatedAt() {

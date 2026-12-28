@@ -15,9 +15,14 @@ export interface RegistrationForm {
   course: string
   countryCode: string
   mobile: string
+  /** Optional; '' when not selected. */
+  stateId: string
+  cityId: string
 }
 
-export type RegistrationErrors = Partial<Record<'name' | 'email' | 'course' | 'mobileNumber', string>>
+export type RegistrationErrors = Partial<
+  Record<'name' | 'email' | 'course' | 'mobileNumber' | 'stateId' | 'cityId', string>
+>
 
 export function toMobileNumber(countryCode: string, mobile: string): string {
   return countryCode + mobile.replace(/\D/g, '')

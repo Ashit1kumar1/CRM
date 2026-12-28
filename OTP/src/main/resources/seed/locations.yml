@@ -1,0 +1,81 @@
+# Initial states and cities for the registration form.
+#
+# Loaded into the "states" and "cities" database tables ONLY when the states table is empty (first start).
+# After that the database is the source of truth: change rows with SQL, e.g.
+#   INSERT INTO cities (name, state_id) SELECT 'Raxaul', id FROM states WHERE name = 'Bihar';
+# Changes show up the next time the registration page loads (no restart needed).
+#
+# To use a different list for a new database, set app.locations.seed-file=file:./config/locations-seed.yml.
+locations:
+  - state: Andhra Pradesh
+    cities: [Visakhapatnam, Vijayawada, Guntur, Nellore, Kurnool, Tirupati, Rajahmundry, Kakinada, Kadapa, Anantapur, Eluru, Ongole, Amaravati]
+  - state: Arunachal Pradesh
+    cities: [Itanagar, Naharlagun, Pasighat, Tawang, Ziro, Bomdila, Tezu, Along]
+  - state: Assam
+    cities: [Guwahati, Dibrugarh, Silchar, Jorhat, Nagaon, Tinsukia, Tezpur, Bongaigaon, Dhubri, Diphu, Karimganj, Sivasagar]
+  - state: Bihar
+    cities: [Patna, Gaya, Bhagalpur, Muzaffarpur, Darbhanga, Purnia, Arrah, Begusarai, Katihar, Munger, Chhapra, Bihar Sharif, Hajipur, Sasaram, Dehri, Siwan, Motihari, Bettiah, Saharsa, Samastipur, Madhubani, Sitamarhi, Kishanganj, Nawada, Jehanabad, Buxar, Aurangabad, Jamalpur]
+  - state: Chhattisgarh
+    cities: [Raipur, Bhilai, Bilaspur, Korba, Durg, Rajnandgaon, Jagdalpur, Raigarh, Ambikapur, Dhamtari]
+  - state: Goa
+    cities: [Panaji, Margao, Vasco da Gama, Mapusa, Ponda, Bicholim]
+  - state: Gujarat
+    cities: [Ahmedabad, Surat, Vadodara, Rajkot, Bhavnagar, Jamnagar, Gandhinagar, Junagadh, Anand, Navsari, Morbi, Mehsana, Bharuch, Vapi, Gandhidham]
+  - state: Haryana
+    cities: [Gurugram, Faridabad, Panipat, Ambala, Hisar, Karnal, Rohtak, Sonipat, Yamunanagar, Panchkula, Bhiwani, Sirsa, Kurukshetra]
+  - state: Himachal Pradesh
+    cities: [Shimla, Dharamshala, Mandi, Solan, Kullu, Manali, Hamirpur, Una, Bilaspur, Chamba, Palampur]
+  - state: Jharkhand
+    cities: [Ranchi, Jamshedpur, Dhanbad, Bokaro Steel City, Hazaribagh, Deoghar, Giridih, Ramgarh, Dumka, Phusro, Medininagar, Chaibasa]
+  - state: Karnataka
+    cities: [Bengaluru, Mysuru, Mangaluru, Hubballi, Dharwad, Belagavi, Kalaburagi, Ballari, Davanagere, Shivamogga, Tumakuru, Udupi, Vijayapura, Hassan]
+  - state: Kerala
+    cities: [Thiruvananthapuram, Kochi, Kozhikode, Thrissur, Kollam, Kannur, Alappuzha, Palakkad, Kottayam, Malappuram, Kasaragod, Pathanamthitta]
+  - state: Madhya Pradesh
+    cities: [Indore, Bhopal, Jabalpur, Gwalior, Ujjain, Sagar, Dewas, Satna, Ratlam, Rewa, Katni, Singrauli, Burhanpur, Khandwa, Chhindwara]
+  - state: Maharashtra
+    cities: [Mumbai, Pune, Nagpur, Nashik, Thane, Navi Mumbai, Aurangabad, Solapur, Kolhapur, Amravati, Nanded, Sangli, Jalgaon, Akola, Latur, Ahmednagar, Satara]
+  - state: Manipur
+    cities: [Imphal, Thoubal, Bishnupur, Churachandpur, Kakching, Ukhrul]
+  - state: Meghalaya
+    cities: [Shillong, Tura, Jowai, Nongstoin, Williamnagar, Baghmara]
+  - state: Mizoram
+    cities: [Aizawl, Lunglei, Champhai, Serchhip, Kolasib, Saiha]
+  - state: Nagaland
+    cities: [Kohima, Dimapur, Mokokchung, Tuensang, Wokha, Zunheboto]
+  - state: Odisha
+    cities: [Bhubaneswar, Cuttack, Rourkela, Berhampur, Sambalpur, Puri, Balasore, Bhadrak, Baripada, Jharsuguda, Jeypore]
+  - state: Punjab
+    cities: [Ludhiana, Amritsar, Jalandhar, Patiala, Bathinda, Mohali, Pathankot, Hoshiarpur, Moga, Firozpur, Phagwara, Kapurthala]
+  - state: Rajasthan
+    cities: [Jaipur, Jodhpur, Udaipur, Kota, Ajmer, Bikaner, Alwar, Bhilwara, Sikar, Bharatpur, Sri Ganganagar, Pali, Chittorgarh, Jaisalmer]
+  - state: Sikkim
+    cities: [Gangtok, Namchi, Gyalshing, Mangan, Rangpo, Singtam]
+  - state: Tamil Nadu
+    cities: [Chennai, Coimbatore, Madurai, Tiruchirappalli, Salem, Tirunelveli, Tiruppur, Vellore, Erode, Thoothukudi, Thanjavur, Dindigul, Kanchipuram, Nagercoil, Hosur]
+  - state: Telangana
+    cities: [Hyderabad, Warangal, Nizamabad, Karimnagar, Khammam, Ramagundam, Mahbubnagar, Nalgonda, Adilabad, Siddipet, Secunderabad]
+  - state: Tripura
+    cities: [Agartala, Udaipur, Dharmanagar, Kailasahar, Belonia, Ambassa]
+  - state: Uttar Pradesh
+    cities: [Lucknow, Kanpur, Ghaziabad, Agra, Varanasi, Prayagraj, Meerut, Noida, Bareilly, Aligarh, Moradabad, Gorakhpur, Saharanpur, Jhansi, Ayodhya, Mathura, Firozabad, Muzaffarnagar]
+  - state: Uttarakhand
+    cities: [Dehradun, Haridwar, Roorkee, Haldwani, Rudrapur, Kashipur, Rishikesh, Nainital, Mussoorie, Almora]
+  - state: West Bengal
+    cities: [Kolkata, Howrah, Durgapur, Asansol, Siliguri, Bardhaman, Malda, Kharagpur, Haldia, Darjeeling, Krishnanagar, Baharampur, Jalpaiguri]
+  - state: Andaman and Nicobar Islands
+    cities: [Port Blair, Diglipur, Mayabunder, Car Nicobar]
+  - state: Chandigarh
+    cities: [Chandigarh]
+  - state: Dadra and Nagar Haveli and Daman and Diu
+    cities: [Daman, Diu, Silvassa]
+  - state: Delhi
+    cities: [New Delhi, Delhi, Dwarka, Rohini, Saket, Narela]
+  - state: Jammu and Kashmir
+    cities: [Srinagar, Jammu, Anantnag, Baramulla, Sopore, Kathua, Udhampur, Pulwama]
+  - state: Ladakh
+    cities: [Leh, Kargil]
+  - state: Lakshadweep
+    cities: [Kavaratti, Agatti, Minicoy, Amini]
+  - state: Puducherry
+    cities: [Puducherry, Karaikal, Mahe, Yanam]

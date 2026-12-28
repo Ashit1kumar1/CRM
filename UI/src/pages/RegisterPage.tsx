@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { ApiError, api, errorMessage, type CustomerResponse } from '../api.ts'
+import { ApiError, api, errorMessage, type CustomerResponse, type Option } from '../api.ts'
 import { Alert, Button, Field, OtpInput } from '../components/ui.tsx'
 import { CollegeLayout } from '../components/CollegeLayout.tsx'
 import { formatDuration, useNow } from '../components/time.ts'
@@ -21,9 +21,18 @@ type Step =
   | { kind: 'otp'; registrationId: string; otpExpiresAt: number; sentAt: number; email: string; message: string }
   | { kind: 'done'; customer: CustomerResponse }
 
-const EMPTY_FORM: RegistrationForm = { name: '', email: '', course: '', countryCode: '+91', mobile: '' }
+const EMPTY_FORM: RegistrationForm = {
+  name: '',
+  email: '',
+  course: '',
+  countryCode: '+91',
+  mobile: '',
+  stateId: '',
+  cityId: '',
+}
 
 type CoursesState = { kind: 'loading' } | { kind: 'ready'; list: string[] } | { kind: 'error'; message: string }
+type OptionsState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; list: Option[] } | { kind: 'error'; message: string }
 
 export function RegisterPage() {
   const [step, setStep] = useState<Step>({ kind: 'details' })
@@ -73,6 +82,41 @@ function DetailsStep({
 
   useEffect(fetchCourses, [fetchCourses])
 
+  const [states, setStates] = useState<OptionsState>({ kind: 'loading' })
+  const [cities, setCities] = useState<OptionsState>({ kind: 'idle' })
+
+  const fetchStates = useCallback(() => {
+    setStates({ kind: 'loading' })
+    api
+      .states()
+      .then((list) => setStates({ kind: 'ready', list }))
+      .catch((error: unknown) => setStates({ kind: 'error', message: errorMessage(error) }))
+  }, [])
+
+  useEffect(fetchStates, [fetchStates])
+
+  useEffect(() => {
+    if (!form.stateId) {
+      setCities({ kind: 'idle' })
+      return
+    }
+    let current = true
+    setCities({ kind: 'loading' })
+    api
+      .cities(Number(form.stateId))
+      .then((list) => current && setCities({ kind: 'ready', list }))
+      .catch((error: unknown) => current && setCities({ kind: 'error', message: errorMessage(error) }))
+    return () => {
+      current = false
+    }
+  }, [form.stateId])
+
+  function selectState(stateId: string) {
+    if (form.stateId === stateId) return
+    setForm((f) => ({ ...f, stateId, cityId: '' }))
+    setErrors((e) => ({ ...e, stateId: undefined, cityId: undefined }))
+  }
+
   function loadCourses() {
     setCourses({ kind: 'loading' })
     fetchCourses()
@@ -99,6 +143,8 @@ function DetailsStep({
         email,
         course: form.course,
         mobileNumber: toMobileNumber(form.countryCode, form.mobile),
+        stateId: form.stateId ? Number(form.stateId) : undefined,
+        cityId: form.cityId ? Number(form.cityId) : undefined,
       })
       onSent(response.registrationId, Date.parse(response.otpExpiresAt), email, response.message)
     } catch (error) {
@@ -204,6 +250,77 @@ function DetailsStep({
             />
           </div>
         </Field>
+
+        {states.kind === 'ready' && states.list.length === 0 ? null : (
+          <div className="field-row">
+            <Field
+              id="state"
+              label="State (optional)"
+              error={errors.stateId ?? (states.kind === 'error' ? states.message : undefined)}
+            >
+              <select
+                id="state"
+                value={form.stateId}
+                onChange={(e) => selectState(e.target.value)}
+                aria-invalid={!!errors.stateId || states.kind === 'error'}
+                disabled={states.kind !== 'ready'}
+              >
+                <option value="">
+                  {states.kind === 'loading'
+                    ? 'Loading states…'
+                    : states.kind === 'error'
+                      ? 'States unavailable'
+                      : 'Select a state'}
+                </option>
+                {states.kind === 'ready'
+                  ? states.list.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))
+                  : null}
+              </select>
+              {states.kind === 'error' ? (
+                <Button variant="link" type="button" onClick={fetchStates}>
+                  Retry loading states
+                </Button>
+              ) : null}
+            </Field>
+
+            <Field
+              id="city"
+              label="City (optional)"
+              error={errors.cityId ?? (cities.kind === 'error' ? cities.message : undefined)}
+            >
+              <select
+                id="city"
+                value={form.cityId}
+                onChange={(e) => update('cityId')(e.target.value)}
+                aria-invalid={!!errors.cityId || cities.kind === 'error'}
+                disabled={cities.kind !== 'ready' || cities.list.length === 0}
+              >
+                <option value="">
+                  {cities.kind === 'idle'
+                    ? 'Select a state first'
+                    : cities.kind === 'loading'
+                      ? 'Loading cities…'
+                      : cities.kind === 'error'
+                        ? 'Cities unavailable'
+                        : cities.list.length === 0
+                          ? 'No cities listed'
+                          : 'Select a city'}
+                </option>
+                {cities.kind === 'ready'
+                  ? cities.list.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))
+                  : null}
+              </select>
+            </Field>
+          </div>
+        )}
 
         <Button type="submit" loading={loading}>
           Send OTP

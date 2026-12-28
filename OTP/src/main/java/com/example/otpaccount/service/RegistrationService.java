@@ -137,14 +137,10 @@ public class RegistrationService {
 
     /** Looks up the names to store; {@code @ValidLocation} has already checked the ids. */
     private Location resolveLocation(RegistrationRequest request) {
-        if (request.stateId() == null) {
-            return new Location(null, null);
-        }
         String state = stateRepository.findById(request.stateId()).map(State::getName)
                 .orElseThrow(() -> ApiException.badRequest("State is not valid."));
-        String city = request.cityId() == null ? null
-                : cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).map(City::getName)
-                        .orElseThrow(() -> ApiException.badRequest("City is not in the selected state."));
+        String city = cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).map(City::getName)
+                .orElseThrow(() -> ApiException.badRequest("City is not in the selected state."));
         return new Location(state, city);
     }
 

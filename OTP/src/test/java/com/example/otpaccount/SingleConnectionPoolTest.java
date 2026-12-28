@@ -7,8 +7,11 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.otpaccount.domain.State;
 import com.example.otpaccount.notification.EmailSender;
 import com.example.otpaccount.notification.SmsSender;
+import com.example.otpaccount.repository.CityRepository;
+import com.example.otpaccount.repository.StateRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -49,6 +52,12 @@ class SingleConnectionPoolTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private StateRepository stateRepository;
+
+    @Autowired
+    private CityRepository cityRepository;
+
     @MockitoBean
     private SmsSender smsSender;
 
@@ -58,10 +67,13 @@ class SingleConnectionPoolTest {
     @Test
     void registrationAndLoginNeverNeedASecondConnection() throws Exception {
         String mobile = "+919811111111";
+        State state = stateRepository.findAllByOrderByNameAsc().get(0);
+        Long city = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getId();
         String registered = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Pool","email":"pool@example.com","course":"MBA","mobileNumber":"%s"}
-                                """.formatted(mobile)))
+                                {"name":"Pool","email":"pool@example.com","course":"MBA","mobileNumber":"%s",
+                                 "stateId":%d,"cityId":%d}
+                                """.formatted(mobile, state.getId(), city)))
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
         String registrationId = JsonPath.read(registered, "$.registrationId");

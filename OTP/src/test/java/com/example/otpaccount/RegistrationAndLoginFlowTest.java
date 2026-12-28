@@ -11,9 +11,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.otpaccount.domain.State;
 import com.example.otpaccount.notification.EmailSender;
 import com.example.otpaccount.notification.SmsSender;
+import com.example.otpaccount.repository.CityRepository;
 import com.example.otpaccount.repository.CustomerRepository;
+import com.example.otpaccount.repository.StateRepository;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -50,6 +53,12 @@ class RegistrationAndLoginFlowTest {
 
     @Autowired
     private CustomerRepository customerRepository;
+
+    @Autowired
+    private StateRepository stateRepository;
+
+    @Autowired
+    private CityRepository cityRepository;
 
     @MockitoBean
     private SmsSender smsSender;
@@ -160,11 +169,13 @@ class RegistrationAndLoginFlowTest {
                                 + "\"mobileNumber\":\"9876543210\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Validation failed"))
-                .andExpect(jsonPath("$.errors.length()").value(4))
+                .andExpect(jsonPath("$.errors.length()").value(6))
                 .andExpect(jsonPath("$.errors[?(@.field=='name')].message").value("Name is required"))
                 .andExpect(jsonPath("$.errors[?(@.field=='email')]").exists())
                 .andExpect(jsonPath("$.errors[?(@.field=='course')]").exists())
-                .andExpect(jsonPath("$.errors[?(@.field=='mobileNumber')]").exists());
+                .andExpect(jsonPath("$.errors[?(@.field=='mobileNumber')]").exists())
+                .andExpect(jsonPath("$.errors[?(@.field=='stateId')].message").value("State is required"))
+                .andExpect(jsonPath("$.errors[?(@.field=='cityId')].message").value("City is required"));
     }
 
     @Test
@@ -229,9 +240,15 @@ class RegistrationAndLoginFlowTest {
         mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
                         .content(registrationJson("Sita", "sita@example.com", "+919800000005", null, patna)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("stateId"));
+                .andExpect(jsonPath("$.errors[0].field").value("stateId"))
+                .andExpect(jsonPath("$.errors[0].message").value("State is required"));
         mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
-                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", 999999L, null)))
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", bihar, null)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("cityId"))
+                .andExpect(jsonPath("$.errors[0].message").value("City is required"));
+        mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson("Sita", "sita@example.com", "+919800000005", 999999L, patna)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].message").value("State is not valid"));
 
@@ -328,18 +345,24 @@ class RegistrationAndLoginFlowTest {
         throw new AssertionError("No OTP found in " + messages);
     }
 
-    private static String registrationJson(String name, String email, String mobile) {
+    private String registrationJson(String name, String email, String mobile) {
         return registrationJson(name, email, mobile, "MBA");
     }
 
-    private static String registrationJson(String name, String email, String mobile, String course) {
-        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"" + course
-                + "\",\"mobileNumber\":\"" + mobile + "\"}";
+    private String registrationJson(String name, String email, String mobile, String course) {
+        State state = stateRepository.findAllByOrderByNameAsc().get(0);
+        Long city = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getId();
+        return registrationJson(name, email, mobile, course, state.getId(), city);
     }
 
     private static String registrationJson(String name, String email, String mobile, Long stateId, Long cityId) {
-        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"MBA\",\"mobileNumber\":\""
-                + mobile + "\",\"stateId\":" + stateId + ",\"cityId\":" + cityId + "}";
+        return registrationJson(name, email, mobile, "MBA", stateId, cityId);
+    }
+
+    private static String registrationJson(String name, String email, String mobile, String course,
+                                           Long stateId, Long cityId) {
+        return "{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"course\":\"" + course
+                + "\",\"mobileNumber\":\"" + mobile + "\",\"stateId\":" + stateId + ",\"cityId\":" + cityId + "}";
     }
 
     private static String loginJson(String accountNumber, String otp) {

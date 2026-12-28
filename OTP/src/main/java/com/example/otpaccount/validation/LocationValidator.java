@@ -18,20 +18,15 @@ public class LocationValidator implements ConstraintValidator<ValidLocation, Reg
 
     @Override
     public boolean isValid(RegistrationRequest request, ConstraintValidatorContext context) {
-        if (request == null || (request.stateId() == null && request.cityId() == null)) {
-            return true;
-        }
-        if (request.stateId() == null) {
-            return fail(context, "stateId", "Select a state for the city");
-        }
-        if (request.cityId() != null
-                && cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).isPresent()) {
+        // Missing ids are reported by @NotNull on the fields.
+        if (request == null || request.stateId() == null || request.cityId() == null
+                || cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).isPresent()) {
             return true;
         }
         if (!stateRepository.existsById(request.stateId())) {
             return fail(context, "stateId", "State is not valid");
         }
-        return request.cityId() == null || fail(context, "cityId", "City is not in the selected state");
+        return fail(context, "cityId", "City is not in the selected state");
     }
 
     private static boolean fail(ConstraintValidatorContext context, String field, String message) {

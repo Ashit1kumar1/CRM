@@ -10,8 +10,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
 /**
- * Optional stateId and cityId must exist in the states and cities tables, the city must belong to the
- * state, and a city needs a state. Errors are reported on the {@code stateId} or {@code cityId} field.
+ * The stateId and cityId must exist in the states and cities tables and the city must belong to the state.
+ * Errors are reported on the {@code stateId} or {@code cityId} field; missing ids are left to {@code @NotNull}.
  */
 @Documented
 @Constraint(validatedBy = LocationValidator.class)

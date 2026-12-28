@@ -143,8 +143,8 @@ function DetailsStep({
         email,
         course: form.course,
         mobileNumber: toMobileNumber(form.countryCode, form.mobile),
-        stateId: form.stateId ? Number(form.stateId) : undefined,
-        cityId: form.cityId ? Number(form.cityId) : undefined,
+        stateId: Number(form.stateId),
+        cityId: Number(form.cityId),
       })
       onSent(response.registrationId, Date.parse(response.otpExpiresAt), email, response.message)
     } catch (error) {
@@ -190,6 +190,77 @@ function DetailsStep({
             maxLength={254}
           />
         </Field>
+
+        <div className="field-row">
+          <Field
+            id="state"
+            label="State"
+            error={errors.stateId ?? (states.kind === 'error' ? states.message : undefined)}
+          >
+            <select
+              id="state"
+              value={form.stateId}
+              onChange={(e) => selectState(e.target.value)}
+              aria-invalid={!!errors.stateId || states.kind === 'error'}
+              disabled={states.kind !== 'ready' || states.list.length === 0}
+            >
+              <option value="" disabled>
+                {states.kind === 'loading'
+                  ? 'Loading states…'
+                  : states.kind === 'error'
+                    ? 'States unavailable'
+                    : states.kind === 'ready' && states.list.length === 0
+                      ? 'No states available'
+                      : 'Select a state'}
+              </option>
+              {states.kind === 'ready'
+                ? states.list.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))
+                : null}
+            </select>
+            {states.kind === 'error' ? (
+              <Button variant="link" type="button" onClick={fetchStates}>
+                Retry loading states
+              </Button>
+            ) : null}
+          </Field>
+
+          <Field
+            id="city"
+            label="City"
+            error={errors.cityId ?? (cities.kind === 'error' ? cities.message : undefined)}
+          >
+            <select
+              id="city"
+              value={form.cityId}
+              onChange={(e) => update('cityId')(e.target.value)}
+              aria-invalid={!!errors.cityId || cities.kind === 'error'}
+              disabled={cities.kind !== 'ready' || cities.list.length === 0}
+            >
+              <option value="" disabled>
+                {cities.kind === 'idle'
+                  ? 'Select a state first'
+                  : cities.kind === 'loading'
+                    ? 'Loading cities…'
+                    : cities.kind === 'error'
+                      ? 'Cities unavailable'
+                      : cities.list.length === 0
+                        ? 'No cities listed'
+                        : 'Select a city'}
+              </option>
+              {cities.kind === 'ready'
+                ? cities.list.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))
+                : null}
+            </select>
+          </Field>
+        </div>
 
         <Field
           id="course"
@@ -250,77 +321,6 @@ function DetailsStep({
             />
           </div>
         </Field>
-
-        {states.kind === 'ready' && states.list.length === 0 ? null : (
-          <div className="field-row">
-            <Field
-              id="state"
-              label="State (optional)"
-              error={errors.stateId ?? (states.kind === 'error' ? states.message : undefined)}
-            >
-              <select
-                id="state"
-                value={form.stateId}
-                onChange={(e) => selectState(e.target.value)}
-                aria-invalid={!!errors.stateId || states.kind === 'error'}
-                disabled={states.kind !== 'ready'}
-              >
-                <option value="">
-                  {states.kind === 'loading'
-                    ? 'Loading states…'
-                    : states.kind === 'error'
-                      ? 'States unavailable'
-                      : 'Select a state'}
-                </option>
-                {states.kind === 'ready'
-                  ? states.list.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))
-                  : null}
-              </select>
-              {states.kind === 'error' ? (
-                <Button variant="link" type="button" onClick={fetchStates}>
-                  Retry loading states
-                </Button>
-              ) : null}
-            </Field>
-
-            <Field
-              id="city"
-              label="City (optional)"
-              error={errors.cityId ?? (cities.kind === 'error' ? cities.message : undefined)}
-            >
-              <select
-                id="city"
-                value={form.cityId}
-                onChange={(e) => update('cityId')(e.target.value)}
-                aria-invalid={!!errors.cityId || cities.kind === 'error'}
-                disabled={cities.kind !== 'ready' || cities.list.length === 0}
-              >
-                <option value="">
-                  {cities.kind === 'idle'
-                    ? 'Select a state first'
-                    : cities.kind === 'loading'
-                      ? 'Loading cities…'
-                      : cities.kind === 'error'
-                        ? 'Cities unavailable'
-                        : cities.list.length === 0
-                          ? 'No cities listed'
-                          : 'Select a city'}
-                </option>
-                {cities.kind === 'ready'
-                  ? cities.list.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))
-                  : null}
-              </select>
-            </Field>
-          </div>
-        )}
 
         <Button type="submit" loading={loading}>
           Send OTP

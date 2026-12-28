@@ -15,7 +15,7 @@ export interface RegistrationForm {
   course: string
   countryCode: string
   mobile: string
-  /** Optional; '' when not selected. */
+  /** Ids from the dropdowns; '' until selected. */
   stateId: string
   cityId: string
 }
@@ -39,6 +39,9 @@ export function validateRegistration(form: RegistrationForm): RegistrationErrors
   const email = form.email.trim()
   if (!email) errors.email = 'Email is required.'
   else if (email.length > 254 || !EMAIL.test(email)) errors.email = 'Enter a valid email address.'
+
+  if (!form.stateId) errors.stateId = 'Select a state.'
+  if (!form.cityId) errors.cityId = 'Select a city.'
 
   if (!form.course) errors.course = 'Select a course.'
 

@@ -53,7 +53,7 @@ To call the secured `GET /api/accounts/me` from Swagger UI, log in with `POST /a
 
 | Step | Method & path | Body | Result |
 |---|---|---|---|
-| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber","stateId"?,"cityId"?}` | `202` + `registrationId`; OTP sent to SMS and email |
+| Register | `POST /api/registrations` | `{"name","email","course","mobileNumber","stateId","cityId"}` | `202` + `registrationId`; OTP sent to SMS and email |
 | List courses | `GET /api/courses` | – | `200` + list of offered courses (public) |
 | List states | `GET /api/states` | – | `200` + `[{"id","name"}]` sorted by name, from the `states` table (public) |
 | List cities of a state | `GET /api/states/{stateId}/cities` | – | `200` + `[{"id","name"}]` sorted by name, from the `cities` table (public; empty for an unknown state) |
@@ -76,8 +76,8 @@ All inputs are trimmed before validation. Invalid input returns `400` with an `e
 | Register | `email` | required, valid email, max 254 chars (stored lower-case) |
 | Register | `course` | required, one of `GET /api/courses` (case-insensitive; saved with the configured spelling) |
 | Register | `mobileNumber` | required, `+` + valid ITU country code (e.g. `1`, `44`, `91`, `971`) + **exactly 10 digits**, e.g. `+919876543210`. Spaces, `-`, `.`, `()` are ignored |
-| Register | `stateId` | optional; an id from `GET /api/states`. Required if `cityId` is given |
-| Register | `cityId` | optional; an id from `GET /api/states/{stateId}/cities` of the selected state. The state and city **names** are saved with the customer and returned by `GET /api/accounts/me` |
+| Register | `stateId` | required; an id from `GET /api/states` |
+| Register | `cityId` | required; an id from `GET /api/states/{stateId}/cities` of the selected state. The state and city **names** are saved with the customer and returned by `GET /api/accounts/me` |
 | Verify / Resend | `registrationId` (path) | must be a UUID |
 | Verify, Login | `otp` | required, exactly `app.otp.length` (6) digits |
 | Login OTP, Login | `accountNumber` | required, exactly `app.account.number-length` (12) digits, not starting with 0 |
@@ -101,8 +101,10 @@ All inputs are trimmed before validation. Invalid input returns `400` with an `e
 
 ```powershell
 $u = 'http://localhost:8080'
+$state = (Invoke-RestMethod "$u/api/states") | Where-Object name -eq 'Bihar'
+$city  = (Invoke-RestMethod "$u/api/states/$($state.id)/cities") | Where-Object name -eq 'Patna'
 $r = Invoke-RestMethod -Method Post "$u/api/registrations" -ContentType 'application/json' `
-     -Body '{"name":"Ashit","email":"ashit@example.com","course":"MBA","mobileNumber":"+919812345678"}'
+     -Body "{`"name`":`"Ashit`",`"email`":`"ashit@example.com`",`"course`":`"MBA`",`"mobileNumber`":`"+919812345678`",`"stateId`":$($state.id),`"cityId`":$($city.id)}"
 # read the OTP from the console log (or your phone/email when real providers are configured)
 $c = Invoke-RestMethod -Method Post "$u/api/registrations/$($r.registrationId)/verify" -ContentType 'application/json' -Body '{"otp":"123456"}'
 Invoke-RestMethod -Method Post "$u/api/auth/otp" -ContentType 'application/json' -Body "{`"accountNumber`":`"$($c.accountNumber)`"}"
@@ -199,6 +201,7 @@ INSERT INTO states (name) VALUES ('New State');
   With H2, connect any SQL client (e.g. DBeaver or the H2 shell) to `jdbc:h2:file:./data/otpdb;AUTO_SERVER=TRUE`
   (user `sa`, empty password) — `AUTO_SERVER` lets it connect while the app is running. With MySQL, use your usual client.
 - Customers store the state/city **names** at registration time, so later DB edits don't change existing accounts.
+  State and City are required for new registrations; accounts created before they were added show `—` (null).
 
 ### Real OTP delivery (email + SMS)
 

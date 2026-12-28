@@ -5,6 +5,7 @@ import static io.gatling.javaapi.core.CoreDsl.asLongAsDuring;
 import static io.gatling.javaapi.core.CoreDsl.constantConcurrentUsers;
 import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.jmesPath;
+import static io.gatling.javaapi.core.CoreDsl.jsonPath;
 import static io.gatling.javaapi.core.CoreDsl.pause;
 import static io.gatling.javaapi.core.CoreDsl.rampConcurrentUsers;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
@@ -94,9 +95,14 @@ public class RegistrationLoginSimulation extends Simulation {
             .feed(users)
             .exec(http("GET /api/courses").get("/api/courses").check(status().is(200)))
             .exec(http("GET /api/college").get("/api/college").check(status().is(200)))
+            .exec(http("GET /api/states").get("/api/states")
+                    .check(status().is(200), jsonPath("$[*].id").findRandom().saveAs("stateId")))
+            .exec(http("GET /api/states/{id}/cities").get("/api/states/#{stateId}/cities")
+                    .check(status().is(200), jsonPath("$[*].id").findRandom().saveAs("cityId")))
+            .exitHereIfFailed()
             .exec(http("POST /api/registrations").post("/api/registrations")
                     .body(StringBody("{\"name\":\"Load Test User\",\"email\":\"#{email}\",\"course\":\"" + COURSE
-                            + "\",\"mobileNumber\":\"#{mobile}\"}"))
+                            + "\",\"mobileNumber\":\"#{mobile}\",\"stateId\":#{stateId},\"cityId\":#{cityId}}"))
                     .check(status().is(202), jmesPath("registrationId").saveAs("registrationId")))
             .exitHereIfFailed()
             .exec(awaitOtp("REGISTRATION"))

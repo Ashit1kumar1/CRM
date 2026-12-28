@@ -7,6 +7,7 @@ import com.example.otpaccount.validation.ValidationPatterns;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -37,11 +38,14 @@ public record RegistrationRequest(
                 message = "Mobile number must be + followed by country code and 10-digit number (e.g. +919876543210)")
         String mobileNumber,
 
-        @Schema(description = "Optional. A state id from GET /api/states", example = "4", nullable = true)
+        @Schema(description = "A state id from GET /api/states", example = "4",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull(message = "State is required")
         Long stateId,
 
-        @Schema(description = "Optional. A city id from GET /api/states/{stateId}/cities. Requires stateId.",
-                example = "61", nullable = true)
+        @Schema(description = "A city id from GET /api/states/{stateId}/cities of the selected state", example = "61",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull(message = "City is required")
         Long cityId) {
 
     public RegistrationRequest {

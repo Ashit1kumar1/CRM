@@ -3,8 +3,8 @@ export interface RegistrationRequest {
   email: string
   course: string
   mobileNumber: string
-  stateId?: number
-  cityId?: number
+  stateId: number
+  cityId: number
 }
 
 /** A state or city from GET /api/states and GET /api/states/{id}/cities. */

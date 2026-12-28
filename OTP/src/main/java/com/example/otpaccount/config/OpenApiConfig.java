@@ -19,10 +19,11 @@ public class OpenApiConfig {
                         .title("OTP Account Service API")
                         .version("v1")
                         .description("""
-                                Register with name, email, course and mobile number. An OTP is sent to both the
-                                mobile number and the email; once verified, the customer is saved and a unique
-                                account number is generated. Log in with the account number as the user name and
-                                a fresh login OTP as the password to receive a JWT bearer token.
+                                Register with name, email, state, city, course and mobile number (all required). An
+                                OTP is sent to both the mobile number and the email; once verified, the customer is
+                                saved with a unique application number: state + city + course + academic year +
+                                sequence, e.g. MHPUBBA2027000001. Log in with the application number as the user
+                                name and a fresh login OTP as the password to receive a JWT bearer token.
                                 """))
                 .components(new Components().addSecuritySchemes(BEARER_AUTH, new SecurityScheme()
                         .type(SecurityScheme.Type.HTTP)

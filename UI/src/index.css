@@ -157,6 +157,14 @@ h1 {
   font-size: 0.9rem;
 }
 
+.required-mark {
+  color: var(--danger);
+}
+
+.required-note {
+  margin: -0.25rem 0 1rem;
+}
+
 input,
 select {
   font: inherit;

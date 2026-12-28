@@ -36,6 +36,16 @@ public class PendingRegistration {
     @Column(length = 100)
     private String city;
 
+    /** Codes for the application number, fixed when the OTP is sent. Null only for rows saved by older versions. */
+    @Column(name = "state_code", length = 2)
+    private String stateCode;
+
+    @Column(name = "city_code", length = 2)
+    private String cityCode;
+
+    @Column(name = "course_code", length = 6)
+    private String courseCode;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -46,7 +56,8 @@ public class PendingRegistration {
     }
 
     public PendingRegistration(String name, String email, String course, String mobileNumber, String state,
-                               String city, Instant createdAt, Instant expiresAt) {
+                               String city, String stateCode, String cityCode, String courseCode,
+                               Instant createdAt, Instant expiresAt) {
         this.id = UUID.randomUUID().toString();
         this.name = name;
         this.email = email;
@@ -54,6 +65,9 @@ public class PendingRegistration {
         this.mobileNumber = mobileNumber;
         this.state = state;
         this.city = city;
+        this.stateCode = stateCode;
+        this.cityCode = cityCode;
+        this.courseCode = courseCode;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
     }
@@ -88,6 +102,18 @@ public class PendingRegistration {
 
     public String getCity() {
         return city;
+    }
+
+    public String getStateCode() {
+        return stateCode;
+    }
+
+    public String getCityCode() {
+        return cityCode;
+    }
+
+    public String getCourseCode() {
+        return courseCode;
     }
 
     public Instant getCreatedAt() {

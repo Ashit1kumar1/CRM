@@ -13,13 +13,22 @@ interface FieldProps {
   label: string
   error?: string
   hint?: string
+  required?: boolean
   children: ReactNode
 }
 
-export function Field({ id, label, error, hint, children }: FieldProps) {
+export function Field({ id, label, error, hint, required, children }: FieldProps) {
   return (
     <div className={`field${error ? ' field-invalid' : ''}`}>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {required ? (
+          <span className="required-mark" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        ) : null}
+      </label>
       {children}
       {error ? (
         <p className="field-error" id={`${id}-error`}>

@@ -19,6 +19,8 @@ import com.example.otpaccount.repository.StateRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,12 +31,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class RegistrationService {
 
+    private static final int CREATE_ATTEMPTS = 3;
+
     private final PendingRegistrationRepository pendingRepository;
     private final CustomerRepository customerRepository;
     private final OtpTokenRepository otpTokenRepository;
     private final OtpService otpService;
     private final OtpNotificationService notificationService;
-    private final AccountNumberGenerator accountNumberGenerator;
+    private final ApplicationNumberGenerator applicationNumberGenerator;
+    private final LocationCodes locationCodes;
     private final CourseCatalog courseCatalog;
     private final StateRepository stateRepository;
     private final CityRepository cityRepository;
@@ -45,7 +50,8 @@ public class RegistrationService {
     public RegistrationService(PendingRegistrationRepository pendingRepository, CustomerRepository customerRepository,
                                OtpTokenRepository otpTokenRepository, OtpService otpService,
                                OtpNotificationService notificationService,
-                               AccountNumberGenerator accountNumberGenerator, CourseCatalog courseCatalog,
+                               ApplicationNumberGenerator applicationNumberGenerator, LocationCodes locationCodes,
+                               CourseCatalog courseCatalog,
                                StateRepository stateRepository, CityRepository cityRepository,
                                AppProperties properties, Clock clock, TransactionTemplate transactionTemplate) {
         this.transactionTemplate = transactionTemplate;
@@ -54,7 +60,8 @@ public class RegistrationService {
         this.otpTokenRepository = otpTokenRepository;
         this.otpService = otpService;
         this.notificationService = notificationService;
-        this.accountNumberGenerator = accountNumberGenerator;
+        this.applicationNumberGenerator = applicationNumberGenerator;
+        this.locationCodes = locationCodes;
         this.courseCatalog = courseCatalog;
         this.stateRepository = stateRepository;
         this.cityRepository = cityRepository;
@@ -74,11 +81,13 @@ public class RegistrationService {
             ensureNotAlreadyRegistered(email, mobile);
             String course = courseCatalog.find(request.course())
                     .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
+            String courseCode = courseCatalog.codeOf(course)
+                    .orElseThrow(() -> ApiException.badRequest("Course is not offered."));
             Location location = resolveLocation(request);
             Instant now = clock.instant();
             PendingRegistration pending = pendingRepository.save(new PendingRegistration(request.name().trim(),
-                    email, course, mobile, location.state(), location.city(), now,
-                    now.plus(properties.registration().pendingValidity())));
+                    email, course, mobile, location.state(), location.city(), location.stateCode(),
+                    location.cityCode(), courseCode, now, now.plus(properties.registration().pendingValidity())));
             return new PendingOtp(pending, otpService.issue(OtpPurpose.REGISTRATION, pending.getId()));
         });
 
@@ -100,11 +109,15 @@ public class RegistrationService {
     }
 
     /**
-     * Step 2: once the OTP is verified, persist the customer with a newly generated unique account number.
+     * Step 2: once the OTP is verified, persist the customer with a new application number
+     * (state + city + course + academic year + sequence, e.g. MHPUBBA2027000001).
      * The OTP check commits on its own first, so failed attempts count even if account creation fails.
      */
     public CustomerResponse verify(String registrationId, String otp) {
         PendingRegistration pending = loadActivePending(registrationId);
+        if (pending.getStateCode() == null || pending.getCityCode() == null || pending.getCourseCode() == null) {
+            throw ApiException.gone("Registration has expired. Please register again.");
+        }
 
         switch (otpService.verify(OtpPurpose.REGISTRATION, pending.getId(), otp)) {
             case INVALID -> throw ApiException.badRequest("Invalid OTP.");
@@ -114,34 +127,51 @@ public class RegistrationService {
             }
         }
 
-        Customer customer = transactionTemplate.execute(status -> {
-            ensureNotAlreadyRegistered(pending.getEmail(), pending.getMobileNumber());
-            Customer saved = customerRepository.saveAndFlush(new Customer(accountNumberGenerator.generateUnique(),
-                    pending.getName(), pending.getEmail(), pending.getCourse(), pending.getMobileNumber(),
-                    pending.getState(), pending.getCity(), clock.instant()));
-            otpTokenRepository.deleteAllFor(OtpPurpose.REGISTRATION, pending.getId());
-            pendingRepository.delete(pending);
-            return saved;
-        });
-
+        Customer customer = createCustomer(pending);
         notificationService.sendAccountCreated(customer.getName(), customer.getEmail(), customer.getMobileNumber(),
                 customer.getAccountNumber());
         return CustomerResponse.from(customer);
     }
 
+    /**
+     * Retries when a concurrent registration created the same sequence row first; a retry after a duplicate
+     * email or mobile number ends with a 409 from {@link #ensureNotAlreadyRegistered}.
+     */
+    private Customer createCustomer(PendingRegistration pending) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return transactionTemplate.execute(status -> {
+                    ensureNotAlreadyRegistered(pending.getEmail(), pending.getMobileNumber());
+                    String applicationNumber = applicationNumberGenerator.next(pending.getStateCode(),
+                            pending.getCityCode(), pending.getCourseCode());
+                    Customer saved = customerRepository.saveAndFlush(new Customer(applicationNumber,
+                            pending.getName(), pending.getEmail(), pending.getCourse(), pending.getMobileNumber(),
+                            pending.getState(), pending.getCity(), clock.instant()));
+                    otpTokenRepository.deleteAllFor(OtpPurpose.REGISTRATION, pending.getId());
+                    pendingRepository.deleteById(pending.getId());
+                    return saved;
+                });
+            } catch (DataIntegrityViolationException | ConcurrencyFailureException e) {
+                if (attempt >= CREATE_ATTEMPTS) {
+                    throw e;
+                }
+            }
+        }
+    }
+
     private record PendingOtp(PendingRegistration pending, OtpService.IssuedOtp otp) {
     }
 
-    private record Location(String state, String city) {
+    private record Location(String state, String city, String stateCode, String cityCode) {
     }
 
-    /** Looks up the names to store; {@code @ValidLocation} has already checked the ids. */
+    /** Looks up the names and codes to store; {@code @ValidLocation} has already checked the ids. */
     private Location resolveLocation(RegistrationRequest request) {
-        String state = stateRepository.findById(request.stateId()).map(State::getName)
+        State state = stateRepository.findById(request.stateId())
                 .orElseThrow(() -> ApiException.badRequest("State is not valid."));
-        String city = cityRepository.findByIdAndStateId(request.cityId(), request.stateId()).map(City::getName)
+        City city = cityRepository.findByIdAndStateId(request.cityId(), request.stateId())
                 .orElseThrow(() -> ApiException.badRequest("City is not in the selected state."));
-        return new Location(state, city);
+        return new Location(state.getName(), city.getName(), locationCodes.codeOf(state), locationCodes.codeOf(city));
     }
 
     private void sendRegistrationOtp(PendingOtp issued) {

@@ -61,11 +61,11 @@ public class OtpNotificationService {
     }
 
     /**
-     * Best-effort confirmation containing the new account number (the login user id). Never fails the caller,
+     * Best-effort confirmation containing the new application number (the login user id). Never fails the caller,
      * since the account is already persisted and the number is also returned in the API response.
      */
     public void sendAccountCreated(String name, String email, String mobileNumber, String accountNumber) {
-        String text = "Your account has been created. Your account number (login id) is " + accountNumber
+        String text = "Your registration is complete. Your application number (login id) is " + accountNumber
                 + ". Use it with an OTP to log in.";
         try {
             smsSender.send(mobileNumber, text);
@@ -73,7 +73,7 @@ public class OtpNotificationService {
             log.warn("Failed to send account confirmation SMS to {}", mask(mobileNumber), ex);
         }
         try {
-            emailSender.send(email, "Your account has been created", "Hello " + name + ",\n\n" + text);
+            emailSender.send(email, "Your application number", "Hello " + name + ",\n\n" + text);
         } catch (Exception ex) {
             log.warn("Failed to send account confirmation email to {}", mask(email), ex);
         }

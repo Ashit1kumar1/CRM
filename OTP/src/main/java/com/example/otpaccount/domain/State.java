@@ -19,11 +19,16 @@ public class State {
     @Column(nullable = false, unique = true, length = 100)
     private String name;
 
+    /** Two-letter code used at the start of application numbers, e.g. MH. */
+    @Column(unique = true, length = 2)
+    private String code;
+
     protected State() {
     }
 
-    public State(String name) {
+    public State(String name, String code) {
         this.name = name;
+        this.code = code;
     }
 
     public Long getId() {
@@ -32,5 +37,13 @@ public class State {
 
     public String getName() {
         return name;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
     }
 }

@@ -6,12 +6,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
 public record LoginOtpRequest(
-        @Schema(description = "Account number (login user name)", example = "486248569309")
-        @NotBlank(message = "Account number is required")
+        @Schema(description = "Application number (login user name); case-insensitive", example = "MHPUBBA2027000001")
+        @NotBlank(message = "Application number is required")
         @ValidAccountNumber
         String accountNumber) {
 
     public LoginOtpRequest {
-        accountNumber = InputNormalizer.trim(accountNumber);
+        accountNumber = InputNormalizer.applicationNumber(accountNumber);
     }
 }

@@ -13,12 +13,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 /**
- * Authenticates with username = account number and password = the login OTP sent to the customer.
+ * Authenticates with username = application number and password = the login OTP sent to the customer.
  */
 @Component
 public class OtpAuthenticationProvider implements AuthenticationProvider {
 
-    private static final String BAD_CREDENTIALS = "Invalid account number or OTP";
+    private static final String BAD_CREDENTIALS = "Invalid application number or OTP";
 
     private final CustomerRepository customerRepository;
     private final OtpService otpService;

@@ -44,7 +44,7 @@ export function AccountPage() {
 
       {customer ? (
         <dl className="details">
-          <dt>Account number</dt>
+          <dt>Application number</dt>
           <dd className="mono">{customer.accountNumber}</dd>
           <dt>Name</dt>
           <dd>{customer.name}</dd>

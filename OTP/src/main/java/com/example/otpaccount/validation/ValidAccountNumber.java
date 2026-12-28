@@ -12,8 +12,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
 /**
- * Account number must have exactly {@code app.account.number-length} digits and must not start with 0.
- * Null/empty values are left to {@code @NotBlank}.
+ * Application number (login id): 8-20 upper-case letters and digits. Covers new numbers such as
+ * MHPUBBA2027000001 and the 12-digit numbers of older accounts. Null/empty values are left to {@code @NotBlank}.
  */
 @Documented
 @Constraint(validatedBy = AccountNumberValidator.class)
@@ -21,7 +21,7 @@ import java.lang.annotation.Target;
 @Retention(RUNTIME)
 public @interface ValidAccountNumber {
 
-    String message() default "Account number is not valid";
+    String message() default "Application number is not valid";
 
     Class<?>[] groups() default {};
 

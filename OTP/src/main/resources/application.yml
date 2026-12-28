@@ -36,8 +36,14 @@ app:
     resend-cooldown: 30s
   registration:
     pending-validity: 30m
-  account:
-    number-length: 12
+  # Application number (login id) = state code + city code + course code + academic year + 6-digit sequence,
+  # e.g. MHPUBBA2027000001. The sequence restarts at 000001 for every state/city/course/year combination.
+  application-number:
+    # Fixed academic year (e.g. 2027). Leave empty to derive it from today's date: from
+    # next-session-from-month (9 = September) onwards the next year is used, so Dec 2026 -> 2027.
+    academic-year:
+    next-session-from-month: 9
+    time-zone: Asia/Kolkata
   # Courses offered at registration (GET /api/courses). Default list; config/courses.yml overrides it and is
   # re-read automatically while the app runs (no restart needed).
   courses:
@@ -54,6 +60,13 @@ app:
     - M.Sc
     - BA
     - MA
+  # Course code used in the application number (1-6 upper-case letters/digits, unique). Courses not listed
+  # use their own letters and digits, e.g. "B.Com" -> BCOM; longer names must be listed here.
+  course-codes:
+    - course: B.Tech CSE
+      code: BTCSE
+    - course: B.Tech ECE
+      code: BTECE
   jwt:
     # Base64 encoded, >= 32 bytes. If JWT_SECRET is unset a random key is generated at startup (dev only).
     secret: ${JWT_SECRET:}

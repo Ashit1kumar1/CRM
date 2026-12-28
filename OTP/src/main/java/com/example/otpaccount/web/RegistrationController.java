@@ -58,9 +58,10 @@ public class RegistrationController {
 
     @PostMapping("/{registrationId}/verify")
     @Operation(summary = "Verify registration OTP",
-            description = "On a valid OTP the customer is saved and a unique account number is generated. "
-                    + "The account number is the login user name.")
-    @ApiResponse(responseCode = "200", description = "Customer saved; response contains the account number")
+            description = "On a valid OTP the customer is saved with a unique application number "
+                    + "(state + city + course + academic year + sequence, e.g. MHPUBBA2027000001). "
+                    + "The application number (field accountNumber) is the login user name.")
+    @ApiResponse(responseCode = "200", description = "Customer saved; response contains the application number")
     @ApiResponse(responseCode = "400", description = "Validation failed, or invalid / expired OTP")
     @ApiResponse(responseCode = "404", description = "Registration not found")
     @ApiResponse(responseCode = "410", description = "Registration expired")

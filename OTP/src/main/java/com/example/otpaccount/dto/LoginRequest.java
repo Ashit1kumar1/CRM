@@ -7,11 +7,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * Login credentials: the account number is the username and the OTP is the password.
+ * Login credentials: the application number is the username and the OTP is the password.
  */
 public record LoginRequest(
-        @Schema(description = "Account number (login user name)", example = "486248569309")
-        @NotBlank(message = "Account number is required")
+        @Schema(description = "Application number (login user name); case-insensitive", example = "MHPUBBA2027000001")
+        @NotBlank(message = "Application number is required")
         @ValidAccountNumber
         String accountNumber,
 
@@ -21,7 +21,7 @@ public record LoginRequest(
         String otp) {
 
     public LoginRequest {
-        accountNumber = InputNormalizer.trim(accountNumber);
+        accountNumber = InputNormalizer.applicationNumber(accountNumber);
         otp = InputNormalizer.trim(otp);
     }
 }

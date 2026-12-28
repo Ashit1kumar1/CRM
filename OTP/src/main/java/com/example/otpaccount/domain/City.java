@@ -13,7 +13,9 @@ import jakarta.persistence.UniqueConstraint;
 
 /** A city offered for a {@link State} in the registration form. */
 @Entity
-@Table(name = "cities", uniqueConstraints = @UniqueConstraint(columnNames = {"state_id", "name"}))
+@Table(name = "cities", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"state_id", "name"}),
+        @UniqueConstraint(columnNames = {"state_id", "code"})})
 public class City {
 
     @Id
@@ -23,6 +25,10 @@ public class City {
     @Column(nullable = false, length = 100)
     private String name;
 
+    /** Two-letter code, unique within the state, used in application numbers, e.g. PU for Pune. */
+    @Column(length = 2)
+    private String code;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "state_id", nullable = false)
     private State state;
@@ -30,8 +36,9 @@ public class City {
     protected City() {
     }
 
-    public City(String name, State state) {
+    public City(String name, String code, State state) {
         this.name = name;
+        this.code = code;
         this.state = state;
     }
 
@@ -45,5 +52,13 @@ public class City {
 
     public State getState() {
         return state;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
     }
 }

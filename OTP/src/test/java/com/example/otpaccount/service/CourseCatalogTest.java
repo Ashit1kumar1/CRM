@@ -30,6 +30,14 @@ class CourseCatalogTest {
         catalog.reloadIfChanged();
         assertThat(catalog.courses()).containsExactly("MBA", "Data Science");
         assertThat(catalog.find("data  science")).contains("Data Science");
+        assertThat(catalog.codeOf("data science")).as("code from app.course-codes").contains("DS");
+        assertThat(catalog.codeOf("mba")).as("derived code").contains("MBA");
+
+        write(file, "MBA", "Data Science", "Computer Applications");
+        catalog.reloadIfChanged();
+        catalog.reloadIfChanged();
+        assertThat(catalog.courses()).as("a course without a 1-6 character code is rejected")
+                .containsExactly("MBA", "Data Science");
 
         write(file, "MBA", "@@");
         catalog.reloadIfChanged();
@@ -69,6 +77,7 @@ class CourseCatalogTest {
     }
 
     private static AppProperties properties(String... courses) {
-        return new AppProperties(null, null, null, null, null, List.of(courses));
+        return new AppProperties(null, null, null, null, null, List.of(courses),
+                List.of(new AppProperties.CourseCode("Data Science", "DS")));
     }
 }

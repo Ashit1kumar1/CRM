@@ -91,7 +91,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "The account could not be created because the email, mobile number or account number already exists.");
+                "The account could not be created because the email, mobile number or application number already exists.");
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

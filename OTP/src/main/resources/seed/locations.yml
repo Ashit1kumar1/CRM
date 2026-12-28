@@ -2,80 +2,121 @@
 #
 # Loaded into the "states" and "cities" database tables ONLY when the states table is empty (first start).
 # After that the database is the source of truth: change rows with SQL, e.g.
-#   INSERT INTO cities (name, state_id) SELECT 'Raxaul', id FROM states WHERE name = 'Bihar';
+#   INSERT INTO cities (name, code, state_id) SELECT 'Raxaul', 'RX', id FROM states WHERE name = 'Bihar';
 # Changes show up the next time the registration page loads (no restart needed).
+#
+# code: two-letter state code used at the start of application numbers (MH in MHPUBBA2027000001).
+# City codes are generated: two letters, unique within the state (Pune -> PU). See or change them with SQL:
+#   SELECT s.code, c.code, c.name FROM cities c JOIN states s ON s.id = c.state_id ORDER BY 1, 2;
+# A state or city added without a code gets one automatically the first time someone registers with it.
 #
 # To use a different list for a new database, set app.locations.seed-file=file:./config/locations-seed.yml.
 locations:
   - state: Andhra Pradesh
+    code: AP
     cities: [Visakhapatnam, Vijayawada, Guntur, Nellore, Kurnool, Tirupati, Rajahmundry, Kakinada, Kadapa, Anantapur, Eluru, Ongole, Amaravati]
   - state: Arunachal Pradesh
+    code: AR
     cities: [Itanagar, Naharlagun, Pasighat, Tawang, Ziro, Bomdila, Tezu, Along]
   - state: Assam
+    code: AS
     cities: [Guwahati, Dibrugarh, Silchar, Jorhat, Nagaon, Tinsukia, Tezpur, Bongaigaon, Dhubri, Diphu, Karimganj, Sivasagar]
   - state: Bihar
+    code: BR
     cities: [Patna, Gaya, Bhagalpur, Muzaffarpur, Darbhanga, Purnia, Arrah, Begusarai, Katihar, Munger, Chhapra, Bihar Sharif, Hajipur, Sasaram, Dehri, Siwan, Motihari, Bettiah, Saharsa, Samastipur, Madhubani, Sitamarhi, Kishanganj, Nawada, Jehanabad, Buxar, Aurangabad, Jamalpur]
   - state: Chhattisgarh
+    code: CG
     cities: [Raipur, Bhilai, Bilaspur, Korba, Durg, Rajnandgaon, Jagdalpur, Raigarh, Ambikapur, Dhamtari]
   - state: Goa
+    code: GA
     cities: [Panaji, Margao, Vasco da Gama, Mapusa, Ponda, Bicholim]
   - state: Gujarat
+    code: GJ
     cities: [Ahmedabad, Surat, Vadodara, Rajkot, Bhavnagar, Jamnagar, Gandhinagar, Junagadh, Anand, Navsari, Morbi, Mehsana, Bharuch, Vapi, Gandhidham]
   - state: Haryana
+    code: HR
     cities: [Gurugram, Faridabad, Panipat, Ambala, Hisar, Karnal, Rohtak, Sonipat, Yamunanagar, Panchkula, Bhiwani, Sirsa, Kurukshetra]
   - state: Himachal Pradesh
+    code: HP
     cities: [Shimla, Dharamshala, Mandi, Solan, Kullu, Manali, Hamirpur, Una, Bilaspur, Chamba, Palampur]
   - state: Jharkhand
+    code: JH
     cities: [Ranchi, Jamshedpur, Dhanbad, Bokaro Steel City, Hazaribagh, Deoghar, Giridih, Ramgarh, Dumka, Phusro, Medininagar, Chaibasa]
   - state: Karnataka
+    code: KA
     cities: [Bengaluru, Mysuru, Mangaluru, Hubballi, Dharwad, Belagavi, Kalaburagi, Ballari, Davanagere, Shivamogga, Tumakuru, Udupi, Vijayapura, Hassan]
   - state: Kerala
+    code: KL
     cities: [Thiruvananthapuram, Kochi, Kozhikode, Thrissur, Kollam, Kannur, Alappuzha, Palakkad, Kottayam, Malappuram, Kasaragod, Pathanamthitta]
   - state: Madhya Pradesh
+    code: MP
     cities: [Indore, Bhopal, Jabalpur, Gwalior, Ujjain, Sagar, Dewas, Satna, Ratlam, Rewa, Katni, Singrauli, Burhanpur, Khandwa, Chhindwara]
   - state: Maharashtra
+    code: MH
     cities: [Mumbai, Pune, Nagpur, Nashik, Thane, Navi Mumbai, Aurangabad, Solapur, Kolhapur, Amravati, Nanded, Sangli, Jalgaon, Akola, Latur, Ahmednagar, Satara]
   - state: Manipur
+    code: MN
     cities: [Imphal, Thoubal, Bishnupur, Churachandpur, Kakching, Ukhrul]
   - state: Meghalaya
+    code: ML
     cities: [Shillong, Tura, Jowai, Nongstoin, Williamnagar, Baghmara]
   - state: Mizoram
+    code: MZ
     cities: [Aizawl, Lunglei, Champhai, Serchhip, Kolasib, Saiha]
   - state: Nagaland
+    code: NL
     cities: [Kohima, Dimapur, Mokokchung, Tuensang, Wokha, Zunheboto]
   - state: Odisha
+    code: OD
     cities: [Bhubaneswar, Cuttack, Rourkela, Berhampur, Sambalpur, Puri, Balasore, Bhadrak, Baripada, Jharsuguda, Jeypore]
   - state: Punjab
+    code: PB
     cities: [Ludhiana, Amritsar, Jalandhar, Patiala, Bathinda, Mohali, Pathankot, Hoshiarpur, Moga, Firozpur, Phagwara, Kapurthala]
   - state: Rajasthan
+    code: RJ
     cities: [Jaipur, Jodhpur, Udaipur, Kota, Ajmer, Bikaner, Alwar, Bhilwara, Sikar, Bharatpur, Sri Ganganagar, Pali, Chittorgarh, Jaisalmer]
   - state: Sikkim
+    code: SK
     cities: [Gangtok, Namchi, Gyalshing, Mangan, Rangpo, Singtam]
   - state: Tamil Nadu
+    code: TN
     cities: [Chennai, Coimbatore, Madurai, Tiruchirappalli, Salem, Tirunelveli, Tiruppur, Vellore, Erode, Thoothukudi, Thanjavur, Dindigul, Kanchipuram, Nagercoil, Hosur]
   - state: Telangana
+    code: TG
     cities: [Hyderabad, Warangal, Nizamabad, Karimnagar, Khammam, Ramagundam, Mahbubnagar, Nalgonda, Adilabad, Siddipet, Secunderabad]
   - state: Tripura
+    code: TR
     cities: [Agartala, Udaipur, Dharmanagar, Kailasahar, Belonia, Ambassa]
   - state: Uttar Pradesh
+    code: UP
     cities: [Lucknow, Kanpur, Ghaziabad, Agra, Varanasi, Prayagraj, Meerut, Noida, Bareilly, Aligarh, Moradabad, Gorakhpur, Saharanpur, Jhansi, Ayodhya, Mathura, Firozabad, Muzaffarnagar]
   - state: Uttarakhand
+    code: UK
     cities: [Dehradun, Haridwar, Roorkee, Haldwani, Rudrapur, Kashipur, Rishikesh, Nainital, Mussoorie, Almora]
   - state: West Bengal
+    code: WB
     cities: [Kolkata, Howrah, Durgapur, Asansol, Siliguri, Bardhaman, Malda, Kharagpur, Haldia, Darjeeling, Krishnanagar, Baharampur, Jalpaiguri]
   - state: Andaman and Nicobar Islands
+    code: AN
     cities: [Port Blair, Diglipur, Mayabunder, Car Nicobar]
   - state: Chandigarh
+    code: CH
     cities: [Chandigarh]
   - state: Dadra and Nagar Haveli and Daman and Diu
+    code: DD
     cities: [Daman, Diu, Silvassa]
   - state: Delhi
+    code: DL
     cities: [New Delhi, Delhi, Dwarka, Rohini, Saket, Narela]
   - state: Jammu and Kashmir
+    code: JK
     cities: [Srinagar, Jammu, Anantnag, Baramulla, Sopore, Kathua, Udhampur, Pulwama]
   - state: Ladakh
+    code: LA
     cities: [Leh, Kargil]
   - state: Lakshadweep
+    code: LD
     cities: [Kavaratti, Agatti, Minicoy, Amini]
   - state: Puducherry
+    code: PY
     cities: [Puducherry, Karaikal, Mahe, Yanam]

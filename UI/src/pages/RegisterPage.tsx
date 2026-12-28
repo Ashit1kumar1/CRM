@@ -167,19 +167,23 @@ function DetailsStep({
       {serverError ? <Alert kind="error">{serverError}</Alert> : null}
 
       <form onSubmit={submit} noValidate>
-        <Field id="name" label="Full name" error={errors.name}>
+        <p className="muted small required-note">
+          All fields are required (<span className="required-mark">*</span>).
+        </p>
+        <Field id="name" label="Full name" error={errors.name} required>
           <input
             id="name"
             autoComplete="name"
             value={form.name}
             onChange={(e) => update('name')(e.target.value)}
             aria-invalid={!!errors.name}
+            aria-required="true"
             maxLength={100}
             autoFocus
           />
         </Field>
 
-        <Field id="email" label="Email" error={errors.email}>
+        <Field id="email" label="Email" error={errors.email} required>
           <input
             id="email"
             type="email"
@@ -187,6 +191,7 @@ function DetailsStep({
             value={form.email}
             onChange={(e) => update('email')(e.target.value)}
             aria-invalid={!!errors.email}
+            aria-required="true"
             maxLength={254}
           />
         </Field>
@@ -195,6 +200,7 @@ function DetailsStep({
           <Field
             id="state"
             label="State"
+            required
             error={errors.stateId ?? (states.kind === 'error' ? states.message : undefined)}
           >
             <select
@@ -202,6 +208,7 @@ function DetailsStep({
               value={form.stateId}
               onChange={(e) => selectState(e.target.value)}
               aria-invalid={!!errors.stateId || states.kind === 'error'}
+              aria-required="true"
               disabled={states.kind !== 'ready' || states.list.length === 0}
             >
               <option value="" disabled>
@@ -231,6 +238,7 @@ function DetailsStep({
           <Field
             id="city"
             label="City"
+            required
             error={errors.cityId ?? (cities.kind === 'error' ? cities.message : undefined)}
           >
             <select
@@ -238,6 +246,7 @@ function DetailsStep({
               value={form.cityId}
               onChange={(e) => update('cityId')(e.target.value)}
               aria-invalid={!!errors.cityId || cities.kind === 'error'}
+              aria-required="true"
               disabled={cities.kind !== 'ready' || cities.list.length === 0}
             >
               <option value="" disabled>
@@ -265,6 +274,7 @@ function DetailsStep({
         <Field
           id="course"
           label="Course"
+          required
           error={errors.course ?? (courses.kind === 'error' ? courses.message : undefined)}
         >
           <select
@@ -272,6 +282,7 @@ function DetailsStep({
             value={form.course}
             onChange={(e) => update('course')(e.target.value)}
             aria-invalid={!!errors.course || courses.kind === 'error'}
+            aria-required="true"
             disabled={courses.kind !== 'ready'}
           >
             <option value="" disabled>
@@ -296,7 +307,13 @@ function DetailsStep({
           ) : null}
         </Field>
 
-        <Field id="mobile" label="Mobile number" error={errors.mobileNumber} hint="10 digits, without the leading 0">
+        <Field
+          id="mobile"
+          label="Mobile number"
+          error={errors.mobileNumber}
+          hint="10 digits, without the leading 0"
+          required
+        >
           <div className="input-group">
             <select
               aria-label="Country code"
@@ -318,6 +335,7 @@ function DetailsStep({
               value={form.mobile}
               onChange={(e) => update('mobile')(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
               aria-invalid={!!errors.mobileNumber}
+              aria-required="true"
             />
           </div>
         </Field>
@@ -444,7 +462,7 @@ function DoneStep({ customer }: { customer: CustomerResponse }) {
           ✓
         </div>
         <h1>Application Number</h1>
-        <p className="muted">Welcome, {customer.name}! Use this account number to log in.</p>
+        <p className="muted">Welcome, {customer.name}! Use this application number to log in.</p>
       </header>
 
       <div className="account-number">
@@ -455,7 +473,7 @@ function DoneStep({ customer }: { customer: CustomerResponse }) {
       </div>
       <p className="muted small">Your password is a one-time password sent to your email each time you log in.</p>
 
-      <Button type="button" onClick={() => navigate(`/login?account=${customer.accountNumber}`)}>
+      <Button type="button" onClick={() => navigate(`/login?account=${encodeURIComponent(customer.accountNumber)}`)}>
         Continue to login
       </Button>
     </section>

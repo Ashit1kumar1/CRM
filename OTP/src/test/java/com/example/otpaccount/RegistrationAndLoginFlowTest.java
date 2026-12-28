@@ -17,6 +17,7 @@ import com.example.otpaccount.notification.SmsSender;
 import com.example.otpaccount.repository.CityRepository;
 import com.example.otpaccount.repository.CustomerRepository;
 import com.example.otpaccount.repository.StateRepository;
+import com.example.otpaccount.service.ApplicationNumberGenerator;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -60,6 +61,9 @@ class RegistrationAndLoginFlowTest {
     @Autowired
     private CityRepository cityRepository;
 
+    @Autowired
+    private ApplicationNumberGenerator applicationNumberGenerator;
+
     @MockitoBean
     private SmsSender smsSender;
 
@@ -82,14 +86,18 @@ class RegistrationAndLoginFlowTest {
                 .andExpect(jsonPath("$.course").value("MBA"))
                 .andReturn().getResponse().getContentAsString();
         String accountNumber = JsonPath.read(verifyBody, "$.accountNumber");
-        assertThat(accountNumber).matches("[1-9]\\d{11}");
+        State state = stateRepository.findAllByOrderByNameAsc().get(0);
+        String cityCode = cityRepository.findByStateIdOrderByNameAsc(state.getId()).get(0).getCode();
+        assertThat(state.getCode()).isEqualTo("AN");
+        assertThat(accountNumber).as("state + city + course + academic year + sequence")
+                .matches("AN" + cityCode + "MBA" + applicationNumberGenerator.academicYear() + "\\d{6}");
         assertThat(customerRepository.findByAccountNumber(accountNumber)).isPresent();
 
         mockMvc.perform(get("/api/accounts/me")).andExpect(status().isUnauthorized());
 
         clearInvocations(smsSender, emailSender);
         mockMvc.perform(post("/api/auth/otp").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"accountNumber\":\"" + accountNumber + "\"}"))
+                        .content("{\"accountNumber\":\" " + accountNumber.toLowerCase() + " \"}"))
                 .andExpect(status().isAccepted());
         String loginOtp = lastOtpSentTo("+919876543210", "asha@example.com");
 
@@ -211,7 +219,9 @@ class RegistrationAndLoginFlowTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"otp\":\"" + otp + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.course").value("B.Tech CSE"));
+                .andExpect(jsonPath("$.course").value("B.Tech CSE"))
+                .andExpect(jsonPath("$.accountNumber", org.hamcrest.Matchers.endsWith(
+                        "BTCSE" + applicationNumberGenerator.academicYear() + "000001")));
     }
 
     @Test
@@ -266,6 +276,38 @@ class RegistrationAndLoginFlowTest {
     }
 
     @Test
+    void applicationNumbersCountUpPerStateCityCourseAndYear() throws Exception {
+        State bihar = stateRepository.findAllByOrderByNameAsc().stream()
+                .filter(s -> s.getName().equals("Bihar")).findFirst().orElseThrow();
+        var gaya = cityRepository.findByStateIdOrderByNameAsc(bihar.getId()).stream()
+                .filter(c -> c.getName().equals("Gaya")).findFirst().orElseThrow();
+        String prefix = "BR" + gaya.getCode() + "MBA" + applicationNumberGenerator.academicYear();
+        assertThat(bihar.getCode()).isEqualTo("BR");
+        assertThat(gaya.getCode()).matches("[A-Z]{2}");
+
+        assertThat(registerAndVerify("Gita", "gita@example.com", "+919800000011", bihar.getId(), gaya.getId()))
+                .isEqualTo(prefix + "000001");
+        assertThat(registerAndVerify("Hari", "hari@example.com", "+919800000012", bihar.getId(), gaya.getId()))
+                .isEqualTo(prefix + "000002");
+    }
+
+    private String registerAndVerify(String name, String email, String mobile, Long stateId, Long cityId)
+            throws Exception {
+        String body = mockMvc.perform(post("/api/registrations").contentType(MediaType.APPLICATION_JSON)
+                        .content(registrationJson(name, email, mobile, stateId, cityId)))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String otp = lastOtpSentTo(mobile, email);
+        String verified = mockMvc.perform(post("/api/registrations/{id}/verify",
+                                JsonPath.<String>read(body, "$.registrationId"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"" + otp + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(verified, "$.accountNumber");
+    }
+
+    @Test
     void mobileNumberMustBeCountryCodePlusTenDigits() throws Exception {
         for (String bad : List.of("+91987654321", "+9198765432100", "+919876", "919876543210",
                 "+0919876543210", "+91-98765-4321a")) {
@@ -311,7 +353,7 @@ class RegistrationAndLoginFlowTest {
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accountNumber\":\"\",\"otp\":\"12\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].message").value("Account number is required"))
+                .andExpect(jsonPath("$.errors[0].message").value("Application number is required"))
                 .andExpect(jsonPath("$.errors[1].message").value("OTP must be exactly 6 digits"));
     }
 

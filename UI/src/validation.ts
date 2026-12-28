@@ -5,7 +5,13 @@ const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$
 const MOBILE =
   /^\+(?:1|7|2[07]|3[0-4679]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|2[1-689]\d|3[578]\d|42\d|5[09]\d|6[7-9]\d|8[0357-9]\d|9[679]\d)\d{10}$/
 const OTP = /^\d{6}$/
-const ACCOUNT_NUMBER = /^[1-9]\d{11}$/
+// Application number, e.g. MHPUBBA2027000001 (older accounts have 12 digits).
+const APPLICATION_NUMBER = /^[A-Z0-9]{8,20}$/
+export const APPLICATION_NUMBER_MAX = 20
+
+/** Upper-cases and drops anything but letters and digits, as the user types. */
+export const normalizeApplicationNumber = (value: string) =>
+  value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, APPLICATION_NUMBER_MAX)
 
 export const normalizeSpaces = (value: string) => value.trim().replace(/\s+/g, ' ')
 
@@ -55,7 +61,7 @@ export function validateRegistration(form: RegistrationForm): RegistrationErrors
 }
 
 export const isValidOtp = (otp: string) => OTP.test(otp)
-export const isValidAccountNumber = (value: string) => ACCOUNT_NUMBER.test(value)
+export const isValidApplicationNumber = (value: string) => APPLICATION_NUMBER.test(value)
 
 export const COUNTRY_CODES = [
   { code: '+91', label: 'India (+91)' },

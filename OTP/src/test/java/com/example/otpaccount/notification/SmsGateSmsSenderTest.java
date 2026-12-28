@@ -50,6 +50,6 @@ class SmsGateSmsSenderTest {
                 new Notification.Email("log", "no-reply@example.com"),
                 new Notification.Sms("smsgate", new Notification.Twilio(null, null, null),
                         new Notification.SmsGate("http://phone:8080", "user", "secret")));
-        return new AppProperties(null, null, null, null, notification, null);
+        return new AppProperties(null, null, null, null, notification, null, null);
     }
 }

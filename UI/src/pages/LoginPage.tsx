@@ -4,7 +4,7 @@ import { api, errorMessage } from '../api.ts'
 import { useAuth } from '../auth-context.ts'
 import { Alert, Button, Field, OtpInput } from '../components/ui.tsx'
 import { useNow } from '../components/time.ts'
-import { isValidAccountNumber, isValidOtp } from '../validation.ts'
+import { isValidApplicationNumber, isValidOtp, normalizeApplicationNumber } from '../validation.ts'
 
 const RESEND_COOLDOWN_MS = 30_000
 
@@ -12,9 +12,9 @@ export function LoginPage() {
   const { session, signIn } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const prefilled = params.get('account') ?? ''
+  const prefilled = normalizeApplicationNumber(params.get('account') ?? '')
 
-  const [accountNumber, setAccountNumber] = useState(isValidAccountNumber(prefilled) ? prefilled : '')
+  const [accountNumber, setAccountNumber] = useState(isValidApplicationNumber(prefilled) ? prefilled : '')
   const [otpSentAt, setOtpSentAt] = useState<number | null>(null)
   const [otp, setOtp] = useState('')
   const [error, setError] = useState('')
@@ -30,8 +30,8 @@ export function LoginPage() {
   async function sendOtp(e?: FormEvent) {
     e?.preventDefault()
     setError('')
-    if (!isValidAccountNumber(accountNumber)) {
-      setError('Account number must be 12 digits and cannot start with 0.')
+    if (!isValidApplicationNumber(accountNumber)) {
+      setError('Application number must be 8 to 20 letters and digits, e.g. MHPUBBA2027000001.')
       return
     }
     setSending(true)
@@ -72,31 +72,33 @@ export function LoginPage() {
     <section className="card">
       <header className="card-header">
         <h1>Log in</h1>
-        <p className="muted">Use your account number. We'll email you a one-time password.</p>
+        <p className="muted">Use your application number. We'll email you a one-time password.</p>
       </header>
 
       {error ? <Alert kind="error">{error}</Alert> : notice ? <Alert kind="info">{notice}</Alert> : null}
 
       {!otpRequested ? (
         <form onSubmit={sendOtp} noValidate>
-          <Field id="account" label="Account number">
+          <Field id="account" label="Application number" required>
             <input
               id="account"
-              inputMode="numeric"
               autoComplete="username"
-              placeholder="12-digit account number"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="e.g. MHPUBBA2027000001"
               value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
+              onChange={(e) => setAccountNumber(normalizeApplicationNumber(e.target.value))}
+              aria-required="true"
               autoFocus
             />
           </Field>
-          <Button type="submit" loading={sending} disabled={accountNumber.length !== 12}>
+          <Button type="submit" loading={sending} disabled={accountNumber.length < 8}>
             Send OTP
           </Button>
         </form>
       ) : (
         <form onSubmit={login} noValidate>
-          <Field id="account-readonly" label="Account number">
+          <Field id="account-readonly" label="Application number">
             <input id="account-readonly" value={accountNumber} readOnly autoComplete="username" />
           </Field>
           <Field id="otp" label="One-time password">
@@ -116,7 +118,7 @@ export function LoginPage() {
                 setOtp('')
               }}
             >
-              ← Change account
+              ← Change application number
             </Button>
             <Button variant="link" type="button" onClick={() => sendOtp()} loading={sending} disabled={cooldown > 0}>
               {cooldown > 0 ? `Resend OTP in ${Math.ceil(cooldown / 1000)}s` : 'Resend OTP'}

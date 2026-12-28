@@ -2,11 +2,11 @@
 
 Spring Boot 4 / Maven application that:
 
-1. Accepts **name, email, course and mobile number**.
+1. Accepts **name, email, state, city, course and mobile number** (all required).
 2. Sends one **OTP to both the mobile number (SMS) and the email**.
-3. After the OTP is verified, **saves the customer to the database** and generates a **unique account number**
-   (also saved in the database).
-4. Uses the **account number as the login user** and a **fresh OTP as the password**. A successful login returns
+3. After the OTP is verified, **saves the customer to the database** and generates a **unique application number**
+   (also saved in the database), see [Application number](#application-number).
+4. Uses the **application number as the login user** and a **fresh OTP as the password**. A successful login returns
    a JWT bearer token.
 
 ## Requirements
@@ -80,7 +80,7 @@ All inputs are trimmed before validation. Invalid input returns `400` with an `e
 | Register | `cityId` | required; an id from `GET /api/states/{stateId}/cities` of the selected state. The state and city **names** are saved with the customer and returned by `GET /api/accounts/me` |
 | Verify / Resend | `registrationId` (path) | must be a UUID |
 | Verify, Login | `otp` | required, exactly `app.otp.length` (6) digits |
-| Login OTP, Login | `accountNumber` | required, exactly `app.account.number-length` (12) digits, not starting with 0 |
+| Login OTP, Login | `accountNumber` | required application number, 8–20 letters and digits (case-insensitive, e.g. `MHPUBBA2027000001`; 12-digit numbers of older accounts still work) |
 | All POST bodies | — | must be valid JSON |
 
 ```json
@@ -118,9 +118,29 @@ Invoke-RestMethod "$u/api/accounts/me" -Headers @{ Authorization = "Bearer $($t.
   and locked after **5 wrong attempts**. A **30 s cooldown** applies between OTP requests.
 - Customer data is **not** written to `customers` until the OTP is verified. Unverified registrations are kept in
   `pending_registrations` and expire after 30 minutes. A scheduled job purges expired data.
-- Account numbers are 12 random digits (no leading zero). Uniqueness is checked before insert and enforced by a
-  unique DB constraint. Email and mobile number are also unique per customer.
-- The login-OTP endpoint gives the same response for unknown account numbers to prevent account enumeration.
+- Application numbers are unique: each state/city/course/year sequence row is locked while a number is taken, and a
+  unique DB constraint backs it up. Email and mobile number are also unique per customer.
+- The login-OTP endpoint gives the same response for unknown application numbers to prevent account enumeration.
+
+## Application number
+
+The application number (API field `accountNumber`) is the login user name. It is built as
+
+```
+State code + City code + Course code + Academic year + Sequence
+   MH           PU          BBA            2027         000001     = MHPUBBA2027000001
+```
+
+| Part | Rule | Where to change it |
+|---|---|---|
+| State code | 2 letters, standard code (MH, BR, DL, …) | `code:` per state in `src/main/resources/seed/locations.yml`; for an existing DB: `UPDATE states SET code='XX' WHERE name='…'` |
+| City code | 2 letters, unique within the state, derived from the name (Pune → PU, Navi Mumbai → NM; on a clash the next free pair, e.g. Nashik → NS) | `UPDATE cities SET code='XY' WHERE name='…'` (a city added with SQL gets a code automatically) |
+| Course code | 1–6 letters/digits: the course's letters and digits (BBA, B.Com → BCOM) unless set under `app.course-codes` (B.Tech CSE → BTCSE) | `app.course-codes` in `application.yml` or `config/courses.yml` (longer names must be listed) |
+| Academic year | `app.application-number.academic-year` if set; otherwise the current year, or next year from `next-session-from-month` (default 9 = September) onwards, so Dec 2026 → 2027 | `app.application-number.*` |
+| Sequence | 6 digits, starts at 000001 for every state + city + course + year combination (table `application_sequences`) | – |
+
+Codes are fixed when the registration OTP is sent. Changing a code affects new registrations only; existing
+customers keep their numbers.
 
 ## Configuration
 

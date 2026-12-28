@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/auth")
-@Tag(name = "Authentication", description = "Login with account number (user) and OTP (password)")
+@Tag(name = "Authentication", description = "Login with application number (user) and OTP (password)")
 public class AuthController {
 
     private final LoginOtpService loginOtpService;
@@ -40,9 +40,9 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Request login OTP",
             description = "Sends a login OTP (the password) to the mobile number and email registered for the account. "
-                    + "Always returns the same message so account numbers cannot be enumerated.")
+                    + "Always returns the same message so application numbers cannot be enumerated.")
     @ApiResponse(responseCode = "202", description = "Request accepted")
-    @ApiResponse(responseCode = "400", description = "Validation failed (e.g. account number format)")
+    @ApiResponse(responseCode = "400", description = "Validation failed (e.g. application number format)")
     public MessageResponse requestLoginOtp(@Valid @RequestBody LoginOtpRequest request) {
         loginOtpService.sendLoginOtp(request.accountNumber());
         return new MessageResponse(
@@ -51,11 +51,11 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Login",
-            description = "Account number is the user name and the login OTP is the password. Returns a JWT; click "
+            description = "Application number is the user name and the login OTP is the password. Returns a JWT; click "
                     + "'Authorize' in Swagger UI and paste the accessToken to call secured APIs.")
     @ApiResponse(responseCode = "200", description = "Authenticated; JWT returned")
-    @ApiResponse(responseCode = "400", description = "Validation failed (e.g. account number or OTP format)")
-    @ApiResponse(responseCode = "401", description = "Invalid account number or OTP")
+    @ApiResponse(responseCode = "400", description = "Validation failed (e.g. application number or OTP format)")
+    @ApiResponse(responseCode = "401", description = "Invalid application number or OTP")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(request.accountNumber(), request.otp()));

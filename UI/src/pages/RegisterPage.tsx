@@ -319,7 +319,7 @@ function DetailsStep({
                   ? 'Loading levels…'
                   : levels.kind === 'error'
                     ? 'Levels unavailable'
-                    : 'Select UG, PG or Diploma'}
+                    : 'Select Course level'}
               </option>
               {levels.kind === 'ready'
                 ? levels.list.map((l) => (
@@ -352,14 +352,14 @@ function DetailsStep({
             >
               <option value="" disabled>
                 {courses.kind === 'idle'
-                  ? 'Select a course level first'
+                  ? 'Select Course'
                   : courses.kind === 'loading'
                     ? 'Loading courses…'
                     : courses.kind === 'error'
                       ? 'Courses unavailable'
                       : courses.list.length === 0
                         ? 'No courses listed'
-                        : 'Select a course'}
+                        : 'Select Course'}
               </option>
               {courses.kind === 'ready'
                 ? courses.list.map((c) => (

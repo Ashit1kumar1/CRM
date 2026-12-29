@@ -64,6 +64,11 @@ To call the secured `GET /api/accounts/me` from Swagger UI, log in with `POST /a
 | Request login OTP | `POST /api/auth/otp` | `{"accountNumber"}` | `202`; OTP sent to registered SMS and email |
 | Login | `POST /api/auth/login` | `{"accountNumber","otp"}` | `200` + `accessToken` (JWT) |
 | My account | `GET /api/accounts/me` | `Authorization: Bearer <token>` | `200` + customer |
+| My exam results | `GET /api/accounts/me/exam-results` | `Authorization: Bearer <token>` | `200` + my CodeTantra proctored exam results, newest first |
+| Admin: sync CodeTantra now | `POST /api/admin/codetantra/sync` | `X-Admin-Api-Key: <key>` | `200` + sync report; `409` disabled/already running; `502` CodeTantra error |
+| Admin: sync status | `GET /api/admin/codetantra/status` | `X-Admin-Api-Key: <key>` | `200` + last sync and counts per match status |
+| Admin: preview mapping | `GET /api/admin/codetantra/preview` | `X-Admin-Api-Key: <key>` | `200` + first results mapped + first raw result (nothing saved) |
+| Admin: imported results | `GET /api/admin/exam-results[?status=MATCHED\|MISMATCH\|NOT_FOUND]` | `X-Admin-Api-Key: <key>` | `200` + latest 500 results |
 
 Errors are returned as RFC 7807 `application/problem+json`.
 
@@ -157,6 +162,8 @@ All settings are in `src/main/resources/application.yml` and can be overridden w
 | `EMAIL_PROVIDER` | `log` (default) or `smtp` |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP settings (e.g. Gmail app password) |
 | `SMS_PROVIDER` | `log` (default), `smsgate` (free, Android phone) or `twilio` |
+| `ADMIN_API_KEY` | Key for the `/api/admin/**` endpoints (header `X-Admin-Api-Key`). Unset = admin API disabled. |
+| `CODETANTRA_ENABLED`, `CODETANTRA_BASE_URL`, `CODETANTRA_API_KEY`, `CODETANTRA_RESULTS_PATH`, `CODETANTRA_AUTH_HEADER`, `CODETANTRA_AUTH_SCHEME` | CodeTantra exam results import (see below) |
 | `SMSGATE_URL`, `SMSGATE_USERNAME`, `SMSGATE_PASSWORD` | SMSGate gateway URL and credentials |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | Twilio SMS credentials |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Used with the `mysql` profile |
@@ -265,6 +272,27 @@ SMS providers (`SMS_PROVIDER`):
 Notes: SMSGate messages count against the phone's SIM plan, and the phone must stay on with the app running. A Twilio
 **trial** account can only text numbers verified in the Twilio console, and prefixes messages with
 "Sent from your Twilio trial account".
+
+## CodeTantra proctored exam results
+
+Results of proctored exams taken on CodeTantra are imported into the `exam_results` table and shown to the student on
+*My account* (`GET /api/accounts/me/exam-results`).
+
+- **Sync:** every `app.codetantra.sync-interval` (30 min) when `CODETANTRA_ENABLED=true`, or on demand with
+  `POST /api/admin/codetantra/sync`. Each sync asks only for results changed since the previous successful one (minus
+  5 minutes overlap); re-imported results are updated, never duplicated (unique on `source` + CodeTantra attempt id).
+- **Matching:** by email (case-insensitive) **and** mobile number (10-digit numbers get `+91`). If CodeTantra sends
+  both, both must belong to the same registered student → `MATCHED`; if they belong to different students or only one
+  is registered → `MISMATCH` (review via `GET /api/admin/exam-results?status=MISMATCH`); neither registered →
+  `NOT_FOUND`, re-checked after every sync so students who register later get their results.
+- **Configuration:** CodeTantra publishes no API documentation, so endpoint, auth, paging and field locations are all
+  settings (`app.codetantra` in `application.yml`; override in `config/codetantra.yml`, template in the deployment
+  bundle). Field locations are JSON Pointers into one result, e.g. `mapping.email: /student/email`. Secrets:
+  `CODETANTRA_BASE_URL`, `CODETANTRA_API_KEY` (sent as `Authorization: Bearer <key>` by default).
+  `GET /api/admin/codetantra/preview` fetches the first page without saving and shows the mapped values next to the
+  raw JSON — use it to get the mapping right before enabling the sync.
+- **Admin API** (`/api/admin/**`) needs header `X-Admin-Api-Key` = `ADMIN_API_KEY`; without that variable the admin
+  API is disabled. Student tokens do not work there.
 
 ## Tests
 

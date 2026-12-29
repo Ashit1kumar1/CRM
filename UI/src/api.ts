@@ -44,6 +44,18 @@ export interface TokenResponse {
   accountNumber: string
 }
 
+/** GET /api/accounts/me/exam-results: proctored exam results imported from CodeTantra. */
+export interface ExamResult {
+  examId: string | null
+  examName: string | null
+  score: number | null
+  maxScore: number | null
+  result: string | null
+  proctoringStatus: string | null
+  violations: number | null
+  attemptedAt: string | null
+}
+
 /** GET /api/college. Optional text is null when not configured. */
 export interface College {
   name: string
@@ -144,6 +156,8 @@ export const api = {
     request<TokenResponse>('/api/auth/login', { method: 'POST', body: { accountNumber, otp } }),
 
   me: (token: string) => request<CustomerResponse>('/api/accounts/me', { token }),
+
+  examResults: (token: string) => request<ExamResult[]>('/api/accounts/me/exam-results', { token }),
 
   courseLevels: () => request<string[]>('/api/course-levels'),
 

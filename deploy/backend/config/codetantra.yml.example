@@ -1,0 +1,35 @@
+# CodeTantra API settings. Rename to codetantra.yml (same folder) and adjust to the API documentation CodeTantra gives
+# you; restart the service afterwards. Secrets (API key) belong in secrets.properties, not here.
+# Check the mapping with:  curl -H "X-Admin-Api-Key: <key>" http://localhost:8080/api/admin/codetantra/preview
+app:
+  codetantra:
+    results-path: /api/v1/proctored-exams/results
+    auth:
+      header: Authorization       # e.g. X-API-Key
+      scheme: Bearer              # "" to send the key alone
+    paging:
+      page-param: page            # "" if the endpoint returns everything at once
+      size-param: size
+      first-page: 1               # 0 if pages are numbered from 0
+      page-size: 100
+    since-param: updatedSince     # ISO-8601 "changed since" filter; "" to fetch everything every sync
+    sync-interval: PT30M
+    # query-params:               # extra fixed parameters CodeTantra needs, if any
+    #   instituteId: "123"
+    # Where each value is in one result (JSON Pointer). For a response like
+    #   {"data":[{"attemptId":"A1","student":{"email":"x@y.com","mobile":"9876543210"},
+    #             "exam":{"id":"E1","name":"Maths"},"score":72.5,"maxScore":100,"result":"PASS",
+    #             "proctoring":{"status":"CLEAN","violationCount":0},"submittedAt":"2027-03-10T10:30:00+05:30"}]}
+    mapping:
+      items: /data                # the array of results; "" if the response itself is the array
+      external-id: /attemptId     # unique per attempt; if missing, exam id + email is used
+      email: /student/email
+      mobile: /student/mobile     # 10-digit numbers get +91
+      exam-id: /exam/id
+      exam-name: /exam/name
+      score: /score
+      max-score: /maxScore
+      result: /result
+      proctoring-status: /proctoring/status
+      violations: /proctoring/violationCount
+      attempted-at: /submittedAt  # ISO date-time, "yyyy-MM-dd HH:mm:ss" (India time) or epoch seconds/millis

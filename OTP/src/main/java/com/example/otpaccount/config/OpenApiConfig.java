@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     public static final String BEARER_AUTH = "bearerAuth";
+    public static final String ADMIN_API_KEY = "adminApiKey";
 
     @Bean
     OpenAPI otpAccountOpenApi() {
@@ -29,6 +30,11 @@ public class OpenApiConfig {
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
                         .bearerFormat("JWT")
-                        .description("Paste the accessToken returned by POST /api/auth/login")));
+                        .description("Paste the accessToken returned by POST /api/auth/login"))
+                        .addSecuritySchemes(ADMIN_API_KEY, new SecurityScheme()
+                                .type(SecurityScheme.Type.APIKEY)
+                                .in(SecurityScheme.In.HEADER)
+                                .name("X-Admin-Api-Key")
+                                .description("Value of ADMIN_API_KEY, for the /api/admin endpoints")));
     }
 }

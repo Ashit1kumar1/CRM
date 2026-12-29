@@ -13,4 +13,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByMobileNumber(String mobileNumber);
+
+    Optional<Customer> findByEmailIgnoreCase(String email);
+
+    Optional<Customer> findByMobileNumber(String mobileNumber);
 }

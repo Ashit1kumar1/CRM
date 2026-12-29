@@ -4,9 +4,11 @@ spring:
   config:
     # Real OTP delivery credentials (created by setup-real-otp.ps1, never committed). Environment variables win.
     # config/courses.yml overrides app.course-levels below without rebuilding the jar.
+    # config/codetantra.yml overrides app.codetantra (endpoint, paging, field mapping) once CodeTantra sends its API docs.
     import:
       - optional:file:./config/secrets.properties
       - optional:file:./config/courses.yml
+      - optional:file:./config/codetantra.yml
   datasource:
     # File-based H2 so data survives restarts. Use the "mysql" profile for a real database.
     url: jdbc:h2:file:./data/otpdb;AUTO_SERVER=TRUE
@@ -101,3 +103,42 @@ app:
         from-number: ${TWILIO_FROM_NUMBER:}
   cleanup:
     interval: PT10M
+  admin:
+    # Header X-Admin-Api-Key for /api/admin/**. Unset = admin API disabled.
+    api-key: ${ADMIN_API_KEY:}
+  # Proctored exam results from CodeTantra. CodeTantra has no public API docs: get the endpoint, auth and response
+  # field names from CodeTantra for your institution and set them here (mapping values are JSON Pointers).
+  # Check the mapping with GET /api/admin/codetantra/preview before enabling.
+  codetantra:
+    enabled: ${CODETANTRA_ENABLED:false}
+    base-url: ${CODETANTRA_BASE_URL:}
+    results-path: ${CODETANTRA_RESULTS_PATH:/api/v1/proctored-exams/results}
+    auth:
+      header: ${CODETANTRA_AUTH_HEADER:Authorization}
+      # Blank for headers that take the key alone, e.g. X-API-Key
+      scheme: ${CODETANTRA_AUTH_SCHEME:Bearer}
+      api-key: ${CODETANTRA_API_KEY:}
+    paging:
+      page-param: page          # blank = endpoint is not paged
+      size-param: size
+      first-page: 1
+      page-size: 100
+    since-param: updatedSince   # blank = fetch everything every time
+    sync-interval: PT30M
+    default-country-code: "+91"
+    time-zone: Asia/Kolkata
+    # query-params:            # extra fixed parameters, e.g.
+    #   instituteId: "123"
+    mapping:
+      items: /data              # where the result array is; "" if the response is the array
+      external-id: /attemptId
+      email: /student/email
+      mobile: /student/mobile
+      exam-id: /exam/id
+      exam-name: /exam/name
+      score: /score
+      max-score: /maxScore
+      result: /result
+      proctoring-status: /proctoring/status
+      violations: /proctoring/violationCount
+      attempted-at: /submittedAt

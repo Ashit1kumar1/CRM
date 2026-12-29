@@ -124,3 +124,34 @@ app:
 ```
 
 Application number = State + City + Level code + Course code + Academic year + Sequence, e.g. `MHPUUGBBA2027000001`.
+
+## 5. CodeTantra proctored exam results
+
+The service imports proctored exam results from CodeTantra every 30 minutes, links each to a registered student by
+**email and mobile number**, and shows them on the student's *My account* page. CodeTantra publishes no API docs, so
+ask CodeTantra (your account manager / support) for:
+
+1. the API **base URL** and the **results endpoint** path,
+2. the **authentication** (header name, scheme, API key),
+3. the **paging** and **"changed since"** query parameters,
+4. a **sample response** (field names for attempt id, student email/mobile, exam, score, result, proctoring status).
+
+Then:
+
+1. In `backend/config/secrets.properties` set `ADMIN_API_KEY` (long random value), `CODETANTRA_BASE_URL`,
+   `CODETANTRA_API_KEY` and, if different, `CODETANTRA_RESULTS_PATH`, `CODETANTRA_AUTH_HEADER`, `CODETANTRA_AUTH_SCHEME`
+   (blank scheme = send the key alone, e.g. for `X-API-Key`). Keep `CODETANTRA_ENABLED=false` for now.
+2. If CodeTantra's field names differ from the defaults, set `app.codetantra.mapping` (JSON Pointers), `paging` and
+   `since-param` in `backend/config/codetantra.yml` (loaded automatically; see `codetantra.yml.example`).
+3. Restart and check the mapping without saving anything:
+   `curl -H "X-Admin-Api-Key: <key>" http://localhost:8080/api/admin/codetantra/preview`
+   — `mapped` must show the email, mobile, exam and score; `rawSample` shows what CodeTantra actually sent.
+4. Set `CODETANTRA_ENABLED=true`, restart, and run a first sync:
+   `curl -X POST -H "X-Admin-Api-Key: <key>" http://localhost:8080/api/admin/codetantra/sync`
+5. Review results that could not be linked:
+   `GET /api/admin/exam-results?status=MISMATCH` (email and mobile belong to different students, or only one is
+   registered) and `?status=NOT_FOUND` (not registered yet — linked automatically on a later sync once they register).
+   `GET /api/admin/codetantra/status` shows the last sync and counts.
+
+`nginx/otp.conf` blocks `/api/admin/` from outside; call the admin API on the server itself (port 8080) or add
+`allow <office IP>;` lines above `deny all;`.
